@@ -465,8 +465,11 @@ function plRender() {
   overlay?.setProps({ layers: [plLayer()].filter(Boolean) });
   // 表示中は地図右下の帰属表示に PLATEAU の出典を出す
   const has = !!map.getSource('plateau-attr');
-  if (plCur && !has) map.addSource('plateau-attr', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: '3D都市モデル: <a href="https://www.mlit.go.jp/plateau/" target="_blank">国土交通省 Project PLATEAU</a>（CC BY 4.0）' });
-  if (!plCur && has) map.removeSource('plateau-attr');
+  if (plCur && !has) {
+    map.addSource('plateau-attr', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: '3D都市モデル: <a href="https://www.mlit.go.jp/plateau/" target="_blank">国土交通省 Project PLATEAU</a>（CC BY 4.0）' });
+    map.addLayer({ id: 'plateau-attr', type: 'circle', source: 'plateau-attr', paint: { 'circle-opacity': 0 } }); // 帰属表示を出すための空レイヤー
+  }
+  if (!plCur && has) { map.removeLayer('plateau-attr'); map.removeSource('plateau-attr'); }
 }
 
 $('#plShow').onclick = async () => {
