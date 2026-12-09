@@ -150,6 +150,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 .rank{font-family:"Dela Gothic One",sans-serif;font-size:96px;line-height:1;color:var(--gold);margin:6px 0}
 .flash{position:fixed;inset:0;z-index:5;pointer-events:none;background:#bff;opacity:0;transition:opacity .5s}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+#map{will-change:transform}
+#snd.off{opacity:.55;text-decoration:line-through}
+.brief .bnew{color:#7dffb0;font-size:12.5px;text-align:center;margin:-4px 0 8px;font-weight:700}
+.pop.crack{font-size:20px;color:#ffb36b}
+@media(min-width:901px){.rain{background:linear-gradient(rgba(16,24,38,.42),rgba(16,24,38,.3)),repeating-linear-gradient(105deg,rgba(210,225,255,0) 0 7px,rgba(220,232,255,.62) 7px 9px,rgba(210,225,255,0) 9px 21px);background-size:100% 100%,180px 180px}}
 </style>
 </head>
 <body>
@@ -179,7 +184,8 @@ button{font:inherit;color:inherit;cursor:pointer}
         <button class="tb on" data-s="1">等速</button>
         <button class="tb" data-s="2">2倍</button>
       </div>
-      <button class="tb" id="follow">追尾</button>
+      <button class="tb on" id="follow" title="自動カメラ（3D画面を自分で動かすと切れます）">追尾</button>
+      <button class="tb" id="snd" title="効果音のオン/オフ">音</button>
     </div>
     <div class="sec tacsec">
       <div class="tac" id="tac"><canvas id="tacCv"></canvas></div>
@@ -256,6 +262,7 @@ button{font:inherit;color:inherit;cursor:pointer}
       <div><b>見切り</b>…予兆の残りギリギリで退避して無傷。得点に加点</div>
     </div>
     <p class="bbest" id="bBest"></p>
+    <p class="bnew" id="bNew" hidden>初めての人へ：まず戦車隊と航空隊に「回り込み」（背後からダメージ2倍）</p>
     <button class="go" id="briefGo">作戦開始</button>
   </div>
 </div>
@@ -355,7 +362,9 @@ const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(-200, 40
 const world = new THREE.Group(); scene.add(world);
 const V = (x, y, h = 0) => new THREE.Vector3(x, h, -y);
 const fx = [];
-function anim(dur, f) { return new Promise(res => { const t0 = performance.now(); fx.push(now => { const t = Math.min(1, (now - t0) / dur); f(t); if (t >= 1) { res(); return false; } return true; }); }); }
+// 演出の時計（撃破のスローでだけ遅くなる。ゲームの判定には使わない）
+let vclock = 0, tScale = 1, slowUntil = 0;
+function anim(dur, f) { return new Promise(res => { const t0 = vclock; fx.push(now => { const t = Math.min(1, (now - t0) / dur); f(t); if (t >= 1) { res(); return false; } return true; }); }); }
 
 let last = performance.now();
 const gameLayer = {
@@ -364,8 +373,11 @@ const gameLayer = {
   render(gl, args) {
     const now = performance.now(), dt = Math.min(.1, (now - last) / 1000); last = now;
     if (game && game.state === 'run') step(dt * speed);
-    for (let k = fx.length - 1; k >= 0; k--) if (!fx[k](now)) fx.splice(k, 1);
-    if (game) syncVisuals(now);
+    tScale += ((now < slowUntil ? .18 : 1) - tScale) * Math.min(1, dt * (now < slowUntil ? 30 : 4));
+    vclock += dt * 1000 * tScale;
+    for (let k = fx.length - 1; k >= 0; k--) if (!fx[k](vclock)) fx.splice(k, 1);
+    if (game) { syncVisuals(now); directCam(now, dt); }
+    applyShake(now);
     const mm = new THREE.Matrix4().fromArray(args.defaultProjectionData.mainMatrix);
     const l = new THREE.Matrix4().makeTranslation(origin.x, origin.y, origin.z)
       .scale(new THREE.Vector3(mPerUnit, -mPerUnit, mPerUnit)).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2));
@@ -407,9 +419,17 @@ function makeKaiju() {
 }
 // 重殻個体：背中と肩に濃い色の装甲板
 function addArmor(g) {
-  const m = mat(0x23262b, { metalness: .4, roughness: .5 });
-  for (let n = 0; n < 4; n++) { const p = new THREE.Mesh(new THREE.BoxGeometry(20 - n * 2, 3, 9), m); p.position.set(0, 46 - n * 7, -9 - n * 2.6); p.rotation.x = -.45; g.add(p); }
-  for (const sx of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(6, 9, 10), m); p.position.set(11 * sx, 44, 2); g.add(p); }
+  // 明るい鋼色の板＋橙の縁取り（既定のカメラ距離でも見える）。硬直中は赤く灼ける（syncVisuals）
+  const m = mat(0xa9b4c0, { metalness: .55, roughness: .35, emissive: 0x000000 }), rim = mat(0xff9f1c, { emissive: 0xcc5a00, emissiveIntensity: .6 });
+  for (let n = 0; n < 4; n++) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(22 - n * 2, 3, 9), m); p.position.set(0, 46 - n * 7, -9 - n * 2.6); p.rotation.x = -.45; g.add(p);
+    const e = new THREE.Mesh(new THREE.BoxGeometry(23 - n * 2, 1.2, 1.2), rim); e.position.set(0, 47.6 - n * 7, -5.2 - n * 2.6); e.rotation.x = -.45; g.add(e);
+  }
+  for (const sx of [-1, 1]) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(7, 10, 11), m); p.position.set(11.5 * sx, 44, 2); g.add(p);
+    const e = new THREE.Mesh(new THREE.BoxGeometry(7.4, 1.2, 11.4), rim); e.position.set(11.5 * sx, 49.4, 2); g.add(e);
+  }
+  g.userData.armorMat = m;
 }
 function makeUnit(type) {
   const g = new THREE.Group(), body = mat(type === 'jet' ? 0xc8ccd2 : 0x6d7a4a), dark = mat(0x2c3324);
@@ -433,25 +453,149 @@ function makeUnit(type) {
 }
 const yawOf = (dx, dy) => Math.atan2(dx, -dy);
 
-/* エフェクト（見た目のみ。ゲームの判定には影響しない） */
+/* エフェクト（見た目のみ。ゲームの判定には影響しない。乱数は Math.random だけを使う） */
+const G_SPH = new THREE.SphereGeometry(1, 12, 8), G_SPH_LO = new THREE.SphereGeometry(1, 8, 6), G_SHOT = new THREE.SphereGeometry(2.5, 8, 6);
+const G_RING = new THREE.RingGeometry(.82, 1, 40).rotateX(-Math.PI / 2), G_RAY = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0);
+const drop = m => { world.remove(m); m.material.dispose(); };
+const busy = () => fx.length > 140;   // 演出が多すぎるときは小さい爆発を間引く（スマホの描画負荷）
 function boom(pos, size = 20, color = 0xff7a1a) {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({ color, transparent: true }));
+  if (size < 20 && busy()) return Promise.resolve();
+  const m = new THREE.Mesh(G_SPH, new THREE.MeshBasicMaterial({ color, transparent: true }));
   m.position.copy(pos); world.add(m);
-  return anim(650, t => { m.scale.setScalar(size * (0.3 + t)); m.material.opacity = 1 - t; if (t >= 1) world.remove(m); });
+  return anim(650, t => { m.scale.setScalar(size * (0.3 + t)); m.material.opacity = 1 - t; if (t >= 1) drop(m); });
 }
-function smoke(pos, n = 5) {
+function smoke(pos, n = 5, spread = 40, rise = 60, col = 0x777777, life = 1) {
   for (let k = 0; k < n; k++) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshStandardMaterial({ color: 0x777777, transparent: true, roughness: 1 }));
-    const off = new THREE.Vector3((Math.random() - .5) * 40, Math.random() * 15, (Math.random() - .5) * 40);
+    const m = new THREE.Mesh(G_SPH_LO, new THREE.MeshStandardMaterial({ color: col, transparent: true, roughness: 1, depthWrite: false }));
+    const off = new THREE.Vector3((Math.random() - .5) * spread, Math.random() * 15, (Math.random() - .5) * spread);
     m.position.copy(pos).add(off); world.add(m);
-    const s0 = 7 + Math.random() * 9, d = 1500 + Math.random() * 900, y0 = m.position.y;
-    anim(d, t => { m.scale.setScalar(s0 * (1 + t * 1.5)); m.position.y = y0 + t * 60; m.material.opacity = .7 * (1 - t); if (t >= 1) world.remove(m); });
+    const s0 = 7 + Math.random() * 9, d = (1500 + Math.random() * 900) * life, y0 = m.position.y;
+    anim(d, t => { m.scale.setScalar(s0 * (1 + t * 1.5)); m.position.y = y0 + t * rise; m.material.opacity = .7 * (1 - t); if (t >= 1) drop(m); });
   }
 }
 function shot(from, to, color, arc = 0, dur = 450) {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(2.5, 8, 6), new THREE.MeshBasicMaterial({ color }));
+  const m = new THREE.Mesh(G_SHOT, new THREE.MeshBasicMaterial({ color }));
   world.add(m);
-  return anim(dur, t => { m.position.lerpVectors(from, to, t); m.position.y += Math.sin(t * Math.PI) * arc; if (t >= 1) world.remove(m); });
+  return anim(dur, t => { m.position.lerpVectors(from, to, t); m.position.y += Math.sin(t * Math.PI) * arc; if (t >= 1) drop(m); });
+}
+// 地面に広がる衝撃波の輪
+function ring(pos, r, color = 0xffd9a0, dur = 700) {
+  const m = new THREE.Mesh(G_RING, new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+  m.position.copy(pos); m.position.y = Math.max(3, pos.y); world.add(m);
+  return anim(dur, t => { const e = 1 - (1 - t) * (1 - t); m.scale.setScalar(8 + r * e); m.material.opacity = .9 * (1 - t); if (t >= 1) drop(m); });
+}
+// 大きな爆炎：加算合成の火球＋白い閃光＋衝撃波＋黒煙
+function fireball(pos, size = 60) {
+  const add = (col, s, d, off, dur) => {
+    const m = new THREE.Mesh(G_SPH, new THREE.MeshBasicMaterial({ color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    m.position.copy(pos).add(off); world.add(m);
+    anim(dur, t => { const e = 1 - Math.pow(1 - t, 3); m.scale.setScalar(s * (.25 + e)); m.position.y += d * .016; m.material.opacity = (1 - t) * (t < .15 ? 1 : .85); if (t >= 1) drop(m); });
+  };
+  add(0xffffff, size * .55, 0, new THREE.Vector3(), 260);
+  for (let n = 0; n < 8; n++) add(n % 3 ? 0xff8a1e : 0xffd23a, size * (.35 + Math.random() * .3), 20 + Math.random() * 30,
+    new THREE.Vector3((Math.random() - .5) * size, Math.random() * size * .5, (Math.random() - .5) * size), 700 + Math.random() * 500);
+  ring(V(pos.x, -pos.z, 4), size * 2.4, 0xffc27a, 800);
+  smoke(pos, 5, size, 90, 0x3a3634, 1.3);
+}
+// 放射状の光（大熱線の阻止）
+function rays(pos, color = 0xffd60a, n = 12, len = 160) {
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(G_RAY, new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    m.position.copy(pos); m.rotation.set(Math.PI / 2 - .35 + Math.random() * .2, i / n * Math.PI * 2, 0, 'YXZ'); world.add(m);
+    anim(900, t => { const e = 1 - Math.pow(1 - t, 2); m.scale.set(5 * (1 - t) + 1, len * (.2 + e), 5 * (1 - t) + 1); m.material.opacity = 1 - t; if (t >= 1) drop(m); });
+  }
+}
+/* 画面の揺れ（3D画面だけ。CSS transform で、地図のカメラは動かさない） */
+const RM = matchMedia('(prefers-reduced-motion: reduce)');
+const shk = { a: 0, t0: 0, dur: 1 };
+function shake(a, ms) {
+  if (!game || game.headless || RM.matches) return;
+  const now = performance.now(), cur = shk.a * Math.max(0, 1 - (now - shk.t0) / shk.dur);
+  if (a >= cur) Object.assign(shk, { a, t0: now, dur: ms });
+}
+let shkOn = false;
+function applyShake(now) {
+  const el = $('#map'), w = el.clientWidth, f = w < 600 ? .6 : 1;
+  const a = shk.a * f * Math.max(0, 1 - (now - shk.t0) / shk.dur);
+  if (a > .3) { el.style.transform = `translate(${((Math.random() - .5) * 2 * a).toFixed(1)}px,${((Math.random() - .5) * 2 * a).toFixed(1)}px) scale(1.03)`; shkOn = true; }
+  else if (shkOn) { el.style.transform = ''; shkOn = false; }
+}
+/* 自動カメラ（「追尾」）。プレイヤーが3D画面を触ったら切れる。指が触れている間は動かさない */
+let camHold = 0, camEv = null;
+function setFollow(on, why) {
+  follow = on; $('#follow').classList.toggle('on', on);
+  if (!on && why && game && game.state === 'run') hint('カメラを手動にしました。「追尾」で自動カメラに戻ります');
+}
+function camTarget(now) {
+  const k = game.k, gd = Math.hypot(k.x, k.y) || 1, fx_ = -k.x / gd, fy_ = -k.y / gd;
+  const vh = $('#map').clientHeight || 400, z0 = 15.25 + clamp(Math.log2(vh / 340) * .55, 0, .6);
+  const nar = ($('#map').clientWidth || 900) < 600, L = nar ? 40 : 0;   // スマホは怪獣をやや下に置く（上はHUD）
+  let z = z0, pitch = 58, lead = gd > 80 ? 50 + L : 0, cx = k.x, cy = k.y, rate = 1.6;
+  const calm = RM.matches;
+  if (game.state !== 'run') {
+    if (game.win) { if (!calm) z += .8; lead = L * .5; rate = 1.1; }
+    else if (camEv === 'lose') { cx = 0; cy = 0; lead = 0; z += calm ? 0 : .3; }
+  } else if (k.state === 'charge' && k.beam) {
+    if (k.beam.kind === 'final') { if (!calm) { const p = 1 - clamp(k.chargeT / k.beam.full, 0, 1); z += .55 * p; pitch = 58 + 8 * p; rate = 1; } lead = L * .6; }
+    else { z -= .3; lead = 90 + L; }
+  } else if (k.state === 'stagger' && !calm) z += .2;
+  return { c: [cx + fx_ * lead, cy + fy_ * lead], z, pitch, rate };
+}
+function directCam(now, dt) {
+  if (!follow || game.headless || now < camHold || !$('#title').hidden) return;
+  const t = camTarget(now), a = 1 - Math.exp(-dt * t.rate), az = 1 - Math.exp(-dt * t.rate * .8);
+  const c = map.getCenter(), want = xyToLngLat(...t.c), z = map.getZoom(), p = map.getPitch(), b = map.getBearing();
+  let db = (game.camBearing ?? b) - b; while (db > 180) db -= 360; while (db < -180) db += 360;
+  const nz = z + (t.z - z) * az, np = p + (t.pitch - p) * az, nb = b + db * az;
+  const nc = [c.lng + (want.lng - c.lng) * a, c.lat + (want.lat - c.lat) * a];
+  if (Math.abs(nz - z) < 1e-4 && Math.abs(np - p) < .01 && Math.abs(db) < .01 && Math.abs(nc[0] - c.lng) < 1e-8 && Math.abs(nc[1] - c.lat) < 1e-8) return;
+  // HUD（上端のカード）の下の範囲の中央に構図を合わせる
+  const hb = $('.hud').getBoundingClientRect(), mb = $('#map').getBoundingClientRect(), pt = Math.round(clamp(hb.bottom - mb.top, 0, mb.height * .3));
+  const pad = map.getPadding(), opt = { center: nc, zoom: nz, pitch: np, bearing: nb };
+  if (Math.abs((pad.top || 0) - pt) > 2) opt.padding = { top: pt, bottom: 0, left: 0, right: 0 };
+  map.jumpTo(opt);
+}
+/* 効果音（WebAudio で合成。外部ファイルなし。最初のユーザー操作で開始） */
+const SND = { on: (() => { try { return localStorage.getItem('kaiju-snd') !== '0'; } catch { return true; } })(), ac: null, out: null, nb: null, last: {} };
+function audioInit() {
+  if (SND.ac || !SND.on) return;
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  try {
+    const ac = SND.ac = new AC(), comp = ac.createDynamicsCompressor();
+    SND.out = ac.createGain(); SND.out.gain.value = .3; SND.out.connect(comp); comp.connect(ac.destination);
+    const len = ac.sampleRate, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    SND.nb = buf;
+  } catch { SND.ac = null; }
+}
+function env(g, t, a, peak, dur) { g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + dur); }
+function tone(type, f0, f1, t, dur, vol, a = .01) {
+  const ac = SND.ac, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  env(g, t, a, vol, dur); o.connect(g); g.connect(SND.out); o.start(t); o.stop(t + dur + .05);
+}
+function noise(t, dur, vol, lp0, lp1, a = .005) {
+  const ac = SND.ac, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = SND.nb; s.loop = true; f.type = 'lowpass'; f.frequency.setValueAtTime(lp0, t); f.frequency.exponentialRampToValueAtTime(lp1, t + dur);
+  env(g, t, a, vol, dur); s.connect(f); f.connect(g); g.connect(SND.out); s.start(t, Math.random() * .5); s.stop(t + dur + .05);
+}
+const SFX = {
+  warn: (t, kind) => { const f = { normal: 70, quick: 95, sweep: 60 }[kind] || 70; tone('sawtooth', f, f * 1.6, t, .9, .22, .15); tone('sine', f / 2, f * .8, t, 1, .3, .2); },
+  final: (t, d) => { tone('sawtooth', 45, 180, t, d, .2, .8); tone('sine', 30, 90, t, d, .35, .8); noise(t, d, .08, 200, 1800, .8); },
+  fire: (t, kind) => { const big = kind === 'final'; noise(t, big ? 1.6 : .8, big ? .9 : .5, 6000, 300); tone('sawtooth', big ? 400 : 700, 60, t, big ? 1.2 : .6, .25); if (big) tone('sine', 50, 25, t, 1.4, .8); },
+  bomb: t => { noise(t, 1.1, .9, 3000, 120); tone('sine', 90, 30, t, .9, .9); },
+  block: t => { [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, t + i * .06, .7, .18)); noise(t, .5, .3, 8000, 2000); },
+  mikiri: t => { tone('sine', 1319, 1319, t, .35, .25); tone('sine', 1760, 1760, t + .09, .45, .2); },
+  lost: t => { noise(t, .35, .35, 1500, 150); tone('square', 160, 60, t, .3, .08); },
+  collapse: t => { noise(t, 1.2, .35, 600, 80, .05); },
+  win: t => { [392, 523, 659, 784].forEach((f, i) => tone('square', f, f, t + i * .14, i === 3 ? .9 : .16, .07)); [523, 659, 784].forEach(f => tone('triangle', f, f, t + .56, 1.1, .1)); },
+  lose: t => { [392, 330, 262, 196].forEach((f, i) => tone('triangle', f, f * .98, t + i * .22, .4, .14)); },
+};
+function sfx(name, arg) {
+  if (!SND.on || !SND.ac || !game || game.headless) return;
+  const now = performance.now(); if (now - (SND.last[name] || 0) < 90) return; SND.last[name] = now;
+  if (SND.ac.state === 'suspended') SND.ac.resume();
+  try { SFX[name](SND.ac.currentTime + .01, arg); } catch {}
 }
 function flash() { const f = $('#flash'); f.style.transition = 'none'; f.style.opacity = .6; requestAnimationFrame(() => { f.style.transition = 'opacity .6s'; f.style.opacity = 0; }); }
 const beamStrip = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
@@ -548,7 +692,7 @@ function blocked(ax, ay, bx, by, minH, skipEnds = 25) {
 }
 
 /* ===== ゲーム状態 ===== */
-let game = null, speed = 1, follow = false, selGroup = 'all', selUnit = null, pendingMove = false, pendingSmoke = false;
+let game = null, speed = 1, follow = true, selGroup = 'all', selUnit = null, pendingMove = false, pendingSmoke = false;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const clock = t => { const s = Math.floor(t); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 function logMsg(t) {
@@ -568,12 +712,14 @@ function placeTags() {
   }
 }
 
-function newGame() {
+function newGame(firstTime) {
   world.clear(); tags.forEach(t => t.el.remove()); tags.length = 0;
   $('#log').innerHTML = '';
   loadBuildings();
   const forced = (window.__kaiju && window.__kaiju.cond) || COND_Q;
-  const cond = CONDS.find(c => c.id === forced) || CONDS[Math.floor(rnd() * CONDS.length)];
+  // 自己ベストが1件もない人の最初の出撃は、初見でも勝ちやすい条件から（乱数の呼び出し回数は同じ）
+  const pool = firstTime ? CONDS.filter(c => c.id === 'armor' || c.id === 'tenacious') : CONDS;
+  const cond = CONDS.find(c => c.id === forced) || pool[Math.floor(rnd() * pool.length)];
   Object.assign(K, KB, cond.k());
   const ang = rnd() * Math.PI * 2;
   const k = { x: Math.cos(ang) * HALF, y: Math.sin(ang) * HALF, hp: K.hp, fx: -Math.cos(ang), fy: -Math.sin(ang), state: 'walk', tailT: 0, biteT: 0, beamT: 10 + rnd() * 8, chargeT: 0, backAcc: 0, backBy: new Map(), turnT: 0, fireT: 0, beam: null, obj: makeKaiju() };
@@ -593,7 +739,8 @@ function newGame() {
   k.obj.rotation.order = 'YXZ'; k.vyaw = yawOf(k.fx, k.fy);
   selGroup = 'all'; selUnit = null; pendingMove = false; pendingSmoke = false;
   renderUnits(); setGroupUI(); renderSup();
-  map.easeTo({ center: xyToLngLat(k.x * .45, k.y * .45), zoom: 15.1, pitch: 55, bearing: (Math.atan2(k.x, k.y) * 180 / Math.PI) + 180, duration: 1500 });
+  game.camBearing = (Math.atan2(k.x, k.y) * 180 / Math.PI) + 180; camEv = null; slowUntil = 0;
+  if (!follow) map.easeTo({ center: xyToLngLat(k.x * .45, k.y * .45), zoom: 15.1, pitch: 55, bearing: game.camBearing, duration: 1500 });
   logMsg(`怪獣ザグルムが上陸！ 今回の条件：${cond.name}（${cond.desc}）`);
   $('#kCond').textContent = cond.name;
   $('#rain').classList.toggle('on', cond.id === 'storm'); $('.side').classList.remove('autop');
@@ -714,7 +861,7 @@ function unitAI(u, dt) {
 function hurt(u, dmg, why = '') {
   if (u.dead) return;
   u.hp -= dmg; if (!game.headless) boom(V(u.x, u.y, u.h + 8), 12);
-  if (u.hp <= 0) { u.dead = true; u.why = why; u.dt = game.t; if (!u.temp) game.lost++; world.remove(u.obj); if (!game.headless) smoke(V(u.x, u.y, u.h), 3); logMsg(`${u.name}が撃破された`); renderUnits(); }
+  if (u.hp <= 0) { u.dead = true; u.why = why; u.dt = game.t; if (!u.temp) game.lost++; world.remove(u.obj); if (!game.headless) { smoke(V(u.x, u.y, u.h), 4); boom(V(u.x, u.y, u.h + 8), 26, 0xff9a3a); shake(2, 200); sfx('lost'); } logMsg(`${u.name}が撃破された`); renderUnits(); }
 }
 // 熱線を作る。kind: normal（直線・赤）/ quick（振り向き・橙）/ sweep（薙ぎ払い・紫の扇）/ final（大熱線・黄）
 function mkBeam(kind, dx, dy, len) {
@@ -735,6 +882,7 @@ function startCharge(bm, msg) {
   for (const u of game.units) u.mkSlack = null;
   logMsg(msg);
   if (game.headless) return;
+  if (bm.kind === 'final') sfx('final', bm.full / Math.max(1, speed)); else sfx('warn', bm.kind);
   if (game.bk.normal === 1 && bm.kind === 'normal' && speed > 0) { if (speed > 1) game.resumeSpeed = speed; setSpeedUI(0); game.autoPaused = true; $('.side').classList.add('autop'); hint('一時停止中：赤いボタン「帯の中を退避」で再開'); showBanner('熱線の前ぶれ！', '赤いボタンで帯の中の部隊が逃げる。ギリギリまで待つと攻撃を続けられて得（見切り）', 7000, 'low'); }
   else if (speed > 1) { game.resumeSpeed = speed; setSpeedUI(1); hint('予兆の間だけ等速にします'); }
   else hint(bm.kind === 'final' ? (game.sup.bomb ? '大熱線の溜め：全軍突撃＋航空爆撃で阻止しよう' : '大熱線の溜め：全軍で攻撃して阻止しよう') : bm.kind === 'sweep' ? '薙ぎ払い：横に逃げても当たる。ビル陰か遠くへ' : '予兆：帯の中の部隊を退避させよう');
@@ -762,7 +910,7 @@ function kaijuAI(dt) {
     if (k.beam.kind === 'final' && k.finalAcc >= K.finalBreak) {
       k.beam = null; endTempOrders(); game.finalBlocked++; afterBeam(); k.finalT = K.finalCd;
       k.state = 'stagger'; k.stagBomb = false; k.stagT = K.finalStagger; logMsg('大熱線を阻止！ ザグルムが大きくよろめいた');
-      if (!game.headless) { showBanner('阻止成功！', '大硬直：突撃で一気に攻めろ'); hint('大硬直中！ 突撃で攻め時'); }
+      if (!game.headless) { showBanner('阻止成功！', '大硬直：突撃で一気に攻めろ'); hint('大硬直中！ 突撃で攻め時'); const c = V(k.x, k.y, 90); rays(c); ring(V(k.x, k.y, 4), 260, 0xffd60a, 900); boom(c, 45, 0xfff2a8); shake(8, 500); sfx('block'); flash(); }
       return;
     }
     if (k.chargeT <= 0) fireBeam();
@@ -859,7 +1007,7 @@ function escapeTime(u, bm) {
 }
 function popText(u, txt, big) {
   if (game.headless) return;
-  const el = document.createElement('div'); el.className = 'pop' + (big ? ' big' : ''); el.textContent = txt;
+  const el = document.createElement('div'); el.className = 'pop' + (big === 'crack' ? ' crack' : big ? ' big' : ''); el.textContent = txt;
   const sp = map.project(xyToLngLat(u.x, u.y)); el.style.left = sp.x + 'px'; el.style.top = (sp.y - 30) + 'px';
   $('.view').appendChild(el); requestAnimationFrame(() => { el.style.transform = 'translate(-50%,-260%)'; el.style.opacity = 0; });
   setTimeout(() => el.remove(), 1000);
@@ -894,7 +1042,7 @@ function fireBeam() {
     if (!mk && u.mkSlack != null && u.mkSlack <= K.mikiriSlack) { mk++; game.mikiri++; popText(u, '見切り！', true); }
   }
   for (const u of game.units) u.mkSlack = null;
-  if (mk) { logMsg('見切り！ ギリギリまで撃たせて熱線をかわした'); if (!game.headless) { const f = $('#flash'); f.classList.add('mk'); flash(); setTimeout(() => f.classList.remove('mk'), 700); } }
+  if (mk) { logMsg('見切り！ ギリギリまで撃たせて熱線をかわした'); if (!game.headless) { sfx('mikiri'); const f = $('#flash'); f.classList.add('mk'); flash(); setTimeout(() => f.classList.remove('mk'), 700); } }
   if (bm.kind === 'final') { game.finalFired++; k.hp = Math.min(K.hp, k.hp + K.hp * K.finalHeal); logMsg('大熱線が街を焼き払った…ザグルムが街のエネルギーを吸って回復した'); showBanner('大熱線を許した…', 'ザグルムが体力を回復'); }
   for (const r of rays) {
     for (let s = 30; s < r.len; s += 20) {
@@ -908,11 +1056,19 @@ function fireBeam() {
   if (hitNow.length) logMsg(`熱線が${hitNow.length}部隊に直撃！`);
   if (game.headless) return;
   flash();
+  const fin = bm.kind === 'final';
+  shake(fin ? 11 : 4, fin ? 700 : 300); sfx('fire', bm.kind);
+  boom(V(k.x, k.y, 130), fin ? 34 : 18, 0xffffff);
+  if (fin) { const gd = Math.hypot(k.x, k.y) || 1; fireball(V(bm.x + bm.dx * gd, bm.y + bm.dy * gd, 20), 80); }
   for (const r of rays) {
     const a = V(k.x, k.y, 130), b = V(bm.x + r.dx * r.len, bm.y + r.dy * r.len, 25), rad = bm.kind === 'final' ? 14 : 5;
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, a.distanceTo(b), 12, 1, true), new THREE.MeshBasicMaterial({ color: BEAM_COL[bm.kind], transparent: true, blending: THREE.AdditiveBlending }));
     beam.position.copy(a).lerp(b, .5); beam.lookAt(b); beam.rotateX(Math.PI / 2); world.add(beam);
-    anim(900, t => { const w = 1 + Math.sin(t * 40) * .3; beam.scale.set(w * (1 - t * .5), 1, w * (1 - t * .5)); beam.material.opacity = 1 - t * t; if (t >= 1) world.remove(beam); });
+    anim(900, t => { const w = 1 + Math.sin(t * 40) * .3; beam.scale.set(w * (1 - t * .5), 1, w * (1 - t * .5)); beam.material.opacity = 1 - t * t; if (t >= 1) { world.remove(beam); beam.geometry.dispose(); beam.material.dispose(); } });
+    // 白く光る芯（大熱線は太く）
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(rad * .4, rad * .4, a.distanceTo(b), 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending }));
+    core.position.copy(beam.position); core.quaternion.copy(beam.quaternion); world.add(core);
+    anim(500, t => { core.material.opacity = 1 - t; if (t >= 1) { world.remove(core); core.geometry.dispose(); core.material.dispose(); } });
   }
 }
 function step(dt) {
@@ -978,7 +1134,11 @@ function syncVisuals(now) {
     u.obj.rotation.y = yawOf(f[0], f[1]);
     if (T.fly) u.obj.rotation.z = -Math.sin(now / 700 + u.orbit) * .2;
   }
-  if (follow) map.setCenter(xyToLngLat(k.x, k.y));
+  // 重殻：硬直に入った瞬間「殻が割れた！」、装甲が赤く灼ける
+  const am = k.obj.userData.armorMat;
+  if (am) { am.emissive.setHex(st ? 0xff4a10 : 0x000000); am.emissiveIntensity = st ? .5 + .3 * Math.sin(now / 120) : 0; }
+  if (am && st && k.vState !== 'stagger' && !game.headless && !$('#banner').classList.contains('on')) popText(k, '殻が割れた！', 'crack');
+  k.vState = run ? k.state : '';
 }
 
 /* ===== 作戦マップ（2D） ===== */
@@ -1051,11 +1211,6 @@ function drawTac() {
   if (run && k.state === 'charge' && k.beam) st.push([{ normal: nar ? '熱線' : '熱線の予兆', quick: nar ? '振り向き' : '振り向き熱線', sweep: '薙ぎ払い', final: `大熱線 ${Math.round(k.finalAcc)}/${K.finalBreak}` }[k.beam.kind] + (nar ? ' ' : ' 残り') + Math.max(0, k.chargeT).toFixed(1) + '秒', '#' + BEAM_COL[k.beam.kind].toString(16).padStart(6, '0')]);
   if (run && game.t - game.lastBack < .6) st.push(['背後×' + K.backMul, '#ffc533']);
   if (run && gq > .8 && k.state === 'walk') st.push(['振り向き間近', '#ff9f0a']);
-  if (st.length) {
-    ctx.font = `700 ${nar ? 11 : 12}px "Noto Sans JP",sans-serif`; ctx.textAlign = 'left'; let x = 6, y0 = 4;
-    for (const [t, c] of st) { const w = ctx.measureText(t).width + 12; if (x > 6 && x + w > W - 4) { x = 6; y0 += 23; } ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillRect(x, y0, w, 20); ctx.fillStyle = c; ctx.fillText(t, x + 6, y0 + 15); x += w + 4; }
-    ctx.textAlign = 'center';
-  }
   ctx.font = '700 13px system-ui,sans-serif'; ctx.textBaseline = 'middle';
   for (const u of game.units) {
     if (u.dead) continue;
@@ -1064,6 +1219,13 @@ function drawTac() {
     ctx.fillStyle = TYPES[u.type].fly ? '#9fd4ff' : '#3aa0ff'; ctx.fillText(ICON[u.type], x, y);
     ctx.fillStyle = '#000'; ctx.fillRect(x - 9, y + 9, 18, 3);
     ctx.fillStyle = '#34c759'; ctx.fillRect(x - 9, y + 9, 18 * Math.max(0, u.hp / TYPES[u.type].hp), 3);
+  }
+  // 状態ラベルは部隊アイコンの後に、濃い背景で描く（アイコンと重ならない）。幅が足りなければ次の行へ
+  ctx.textBaseline = 'alphabetic';
+  if (st.length) {
+    ctx.font = `700 ${nar ? 11 : 12}px "Noto Sans JP",sans-serif`; ctx.textAlign = 'left'; let x = 4, y0 = 4;
+    for (const [t, c] of st) { const w = ctx.measureText(t).width + 12; if (x > 4 && x + w > W - 4) { x = 4; y0 += 23; } ctx.fillStyle = 'rgba(8,10,13,.9)'; ctx.fillRect(x, y0, w, 20); ctx.strokeStyle = c; ctx.globalAlpha = .55; ctx.lineWidth = 1; ctx.strokeRect(x + .5, y0 + .5, w - 1, 19); ctx.globalAlpha = 1; ctx.fillStyle = c; ctx.fillText(t, x + 6, y0 + 15); x += w + 4; }
+    ctx.textAlign = 'center';
   }
   ctx.textBaseline = 'alphabetic';
   const b = map.getBounds(), pts = [b.getNorthWest(), b.getNorthEast(), b.getSouthEast(), b.getSouthWest()].map(ll => P(...lngLatToXY(ll)));
@@ -1077,6 +1239,7 @@ cv.addEventListener('pointerdown', ev => {
   if (pendingMove) return issueMove(p.x, p.y);
   const hit = game.units.filter(u => !u.dead).map(u => ({ u, d: Math.hypot(P(u.x, u.y)[0] - p.px, P(u.x, u.y)[1] - p.py) })).sort((a, b) => a.d - b.d)[0];
   if (hit && hit.d < 16) { selUnit = hit.u; setGroupUI(); hint(`${hit.u.name}を選択中（${ORDERS[hit.u.order]}）`); return; }
+  if (follow) setFollow(false, true);
   map.easeTo({ center: xyToLngLat(p.x, p.y), duration: 500 });
 });
 
@@ -1158,7 +1321,7 @@ function bombHit() {
   } else if (k.state === 'stagger') { k.stagT = Math.max(k.stagT, K.bombStag); k.stagBomb = true; }
   else if (k.state === 'walk') { k.state = 'stagger'; k.stagBomb = true; k.stagT = K.bombStag; }
   logMsg(msg);
-  if (!game.headless) { flash(); for (let n = 0; n < 6; n++) boom(V(k.x + (rnd() - .5) * 60, k.y + (rnd() - .5) * 60, 20 + rnd() * 60), 30, 0xffaa33); if (k.state === 'stagger') hint('硬直中（怪獣が動けない）！ 突撃で攻め時'); }
+  if (!game.headless) { flash(); for (let n = 0; n < 6; n++) boom(V(k.x + (rnd() - .5) * 60, k.y + (rnd() - .5) * 60, 20 + rnd() * 60), 30, 0xffaa33); fireball(V(k.x, k.y, 50), 70); shake(7, 450); sfx('bomb'); if (k.state === 'stagger') hint('硬直中（怪獣が動けない）！ 突撃で攻め時'); }
 }
 function renderSup() {
   if (!game) return;
@@ -1183,6 +1346,7 @@ function order(o, us = selected(), label = who()) {
     if (o === 'attack') { u.atkPrev = u.order === 'attack' ? (u.atkPrev || 'auto') : u.order; u.atkUntil = game.t + (game.k.state === 'stagger' ? game.k.stagT + .5 : K.atkDur); }
     u.order = o; u.target = null; u.covered = false; u.coverB = null; u.atkA = null;
   });
+  if (o === 'flank' && us.some(u => u.type !== 'missile')) game.flanked = true;
   setGroupUI(); hint(`${label}に「${ORDERS[o]}」を指示`); logMsg(`${label}：${ORDERS[o]}`);
 }
 $('#ord').addEventListener('click', e => { const b = e.target.closest('button'); if (b && game && b.dataset.o) order(b.dataset.o); });
@@ -1246,7 +1410,18 @@ function bannerAction() {
 $('#dodgeBtn').addEventListener('click', e => { e.stopPropagation(); bannerAction(); });
 $('#dodgeBtn2').addEventListener('click', bannerAction);
 $('#resume').addEventListener('click', () => { if (!game || game.state !== 'run') return; game.autoPaused = false; setSpeedUI(1); });
-$('#follow').onclick = () => { follow = !follow; $('#follow').classList.toggle('on', follow); };
+$('#follow').onclick = () => { setFollow(!follow); hint(follow ? '自動カメラ：怪獣を追い、場面に合わせて寄り引きします' : 'カメラを手動にしました'); };
+// 3D画面に指・マウスが触れている間は自動カメラを止める。ドラッグ・ズーム・回転したら手動に切り替える
+$('#map').addEventListener('pointerdown', () => { camHold = Infinity; }, true);
+$('#map').addEventListener('wheel', () => { camHold = performance.now() + 400; }, { capture: true, passive: true });
+addEventListener('pointerup', () => { if (camHold === Infinity) camHold = performance.now() + 250; });
+addEventListener('pointercancel', () => { if (camHold === Infinity) camHold = performance.now() + 250; });
+for (const ev of ['dragstart', 'zoomstart', 'rotatestart', 'pitchstart']) map.on(ev, e => { if (e.originalEvent && follow) setFollow(false, true); });
+// 効果音：最初のユーザー操作で開始。「音」ボタンでオン/オフ（保存）
+const sndUI = () => { $('#snd').classList.toggle('off', !SND.on); $('#snd').title = SND.on ? '効果音：オン（タップで消音）' : '効果音：オフ（タップで鳴らす）'; };
+addEventListener('pointerdown', audioInit, { once: true, capture: true });
+$('#snd').onclick = () => { SND.on = !SND.on; try { localStorage.setItem('kaiju-snd', SND.on ? '1' : '0'); } catch {} if (SND.on) { audioInit(); sfx('mikiri'); } hint(SND.on ? '効果音をオンにしました' : '効果音をオフにしました'); sndUI(); };
+sndUI();
 
 /* ===== 終了 ===== */
 function score() {
@@ -1281,11 +1456,18 @@ async function endGame(win, why) {
   const sc = score(); game.rank = win ? sc.rank : '-'; game.score = Math.round(sc.s);
   if (game.headless) return;
   $('#warn').classList.remove('on'); $('.side').classList.remove('charging'); pendingSmoke = false; renderSup();
+  hint(win ? 'ザグルム撃破！ 作戦成功' : '作戦失敗…');
   if (win) {
-    logMsg('ザグルム撃破！'); showBanner('ザグルム撃破！', '作戦成功', 2600);
-    const o = game.k.obj;
-    await anim(2600, q => { o.rotation.z = Math.min(1, q * 1.4) * 1.3; o.position.y = -q * q * 25; });
-    smoke(o.position, 10);
+    logMsg('ザグルム撃破！'); showBanner('ザグルム撃破！', '作戦成功', 3600);
+    const o = game.k.obj, kx = game.k.x, ky = game.k.y;
+    // 撃破：スロー＋閃光 → 倒れる → 着地で土煙とビル倒壊の余韻（すべて見た目だけ）
+    if (!RM.matches) slowUntil = performance.now() + 800;
+    flash(); boom(V(kx, ky, 90), 50, 0xffffff); shake(5, 400); sfx('win');
+    await anim(2200, q => { o.rotation.z = Math.min(1, q * 1.4) * 1.3; o.position.y = -q * q * 25; });
+    shake(12, 800); sfx('collapse');
+    smoke(o.position, 10); dust(kx, ky);
+    await collapseNear(kx, ky);
+    await sleep(1500);
     const pen = Object.entries(sc.pen).filter(([, v]) => v > 0).map(([k, v]) => `${k} −${Math.round(v)}`).join('／') || 'なし';
     const ri = RANKS.indexOf(sc.rank), next = ri < 3 ? `次のランク（${RANKS[ri + 1]}）まであと ${Math.ceil(RANK_MIN[RANKS[ri + 1]] - sc.s)} 点` : '最高ランク！';
     showResult('作戦成功', sc.rank, `<b>撃破タイム</b> ${clock(sc.t)}　<b>失った部隊</b> ${game.lost}　<b>都市被害</b> ${sc.dmg}%
@@ -1295,11 +1477,37 @@ ${beamLine()}
 <b>支援要請</b> ${supLine()}
 ${next}
 <b>次の一手</b> ${esc(nextTip(true))}`, saveBest(sc.rank, sc.t, Math.round(sc.s)));
-  } else showResult('作戦失敗', '—', `${esc(why)}。
+  } else {
+    // 負け：目標で大爆発（見た目だけ）
+    camEv = 'lose'; sfx('lose');
+    if (why === '防衛目標が破壊された') { fireball(V(0, 0, 30), 110); shake(11, 700); sfx('bomb'); }
+    await sleep(1400);
+    showResult('作戦失敗', '—', `${esc(why)}。
 <b>怪獣の残り体力</b> ${Math.max(0, Math.round(game.k.hp))}　<b>都市被害</b> ${sc.dmg}%
 ${beamLine()}
 <b>今回の条件</b> ${esc(game.cond.name)}（${esc(game.cond.desc)}）
 <b>次の一手</b> ${esc(nextTip(false))}`, '');
+  }
+}
+// 撃破後の土煙（地面を這って広がる）
+function dust(x, y) {
+  for (let n = 0; n < 14; n++) {
+    const a = n / 14 * Math.PI * 2, m = new THREE.Mesh(G_SPH_LO, new THREE.MeshStandardMaterial({ color: 0x9a8f80, transparent: true, roughness: 1, depthWrite: false }));
+    m.position.copy(V(x, y, 8)); world.add(m);
+    const r = 120 + Math.random() * 60, s0 = 14 + Math.random() * 10;
+    anim(2600 + Math.random() * 800, t => { const e = 1 - Math.pow(1 - t, 3); m.position.set(x + Math.cos(a) * r * e, 8 + t * 25, -(y + Math.sin(a) * r * e)); m.scale.setScalar(s0 * (1 + e * 1.6)); m.material.opacity = .75 * (1 - t); if (t >= 1) drop(m); });
+  }
+  ring(V(x, y, 4), 220, 0xd8c8a8, 900);
+}
+// 周りのビルが順に崩れる（見た目だけ：feature-state を変えるだけで、都市被害の判定には触れない）
+async function collapseNear(x, y) {
+  const near = nearBlds(x, y, 170).filter(b => !b.dead && b.h >= 15 && Math.hypot(b.x - x, b.y - y) < 170).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)).slice(0, 6);
+  for (const b of near) {
+    await sleep(220);
+    if (!game) return;
+    map.setFeatureState({ source: 'bld', id: b.id }, { dead: true });
+    smoke(V(b.x, b.y, Math.min(b.h, 60) * .5), 5, b.r * 2, 50, 0x8d8478); shake(3, 250); sfx('collapse');
+  }
 }
 const supLine = () => { const c = {}; for (const s of game.supUsed) { const kd = s.split('@')[0]; c[kd] = (c[kd] || 0) + 1; } return Object.keys(SUPPLY).map(kd => `${SUP_NAME[kd]} ${c[kd] || 0}/${SUPPLY[kd]}`).join('・') + (game.bombCancel ? `（爆撃で熱線を中断 ${game.bombCancel}回）` : ''); };
 const beamLine = () => {
@@ -1310,22 +1518,31 @@ const beamLine = () => {
 <b>背後からの命中</b> ${game.backHits}発`;
 };
 // リザルトの「次の一手」：そのプレイの記録から、次に試す価値のあることを1つ
+// 条件のヒント（2行目。平均的に効く使い方＝評価R7の周辺平均に合わせる）
 const COND_TIP = {
-  armor: '重殻：熱線の予兆に爆撃を当てると、溜めを止めて10秒動けなくできる。その間に全軍突撃を重ねてみよう',
-  storm: '荒天：爆撃は溜めていない怪獣に。10秒の足止め中は攻撃1.6倍なので、突撃を重ねてみよう。煙幕は広く長いので先に置ける',
-  rage: '短気：薙ぎ払いは2連続で来る。煙幕を1発目の扇の手前に置くと、2発目まで守れることがある',
-  tenacious: '執念：大熱線は何度も来て、止めるのに多くの攻撃が要る。爆撃を1発は大熱線のために残しておこう',
+  armor: '重殻：熱線の予兆に爆撃を当てると溜めが止まり、10秒動けない。そこへ全軍突撃',
+  storm: '荒天：爆撃は溜めていない怪獣に。10秒の足止め中は攻撃1.6倍なので突撃を重ねよう',
+  rage: '短気：体力が少ない個体。爆撃は歩いている怪獣に当てて早く削ろう。薙ぎ払いの2連続はビル陰で',
+  tenacious: '執念：大熱線が何度も来て止めにくい。爆撃を1発は大熱線のために残そう',
 };
-function nextTip(win) {
+// 1行目：そのプレイの記録から、次に試す価値のあることを1つ
+function tipHead(win) {
   const dl = game.dodgeLeft || [], avg = dl.length ? dl.reduce((a, b) => a + b, 0) / dl.length : 0;
-  if (!win && game.why === '防衛目標が破壊された') return '怪獣が目標に着いてしまった。帯の外の部隊まで逃がすと攻撃が止まる。赤いボタンは帯の中の部隊だけを逃がす';
+  if (!win && game.why === '防衛目標が破壊された') {
+    if (!game.flanked) return '火力が足りなかった。戦車隊と航空隊に「回り込み」を指示すると、背後からダメージ2倍で撃てる';
+    if (game.lost >= 2) return `部隊が${game.lost}つ減って火力が落ちた。予兆が出たら、赤いボタンで帯の中の部隊だけ逃がそう`;
+    if (avg >= 2.5) return `退避が早すぎて攻撃が止まっていた（平均 残り${avg.toFixed(1)}秒）。残り2秒まで待とう`;
+    return 'あと一歩。硬直（攻め時）に「突撃」を重ねると、一気に削れる';
+  }
   if (!win && game.why === '全部隊が撃破された') return '部隊が全滅した。予兆（赤い帯）が出たら、赤いボタンで帯の中の部隊を逃がそう。薙ぎ払いはビル陰か煙幕で';
   if (game.finalFired) return K.bombFinal ? '大熱線を許した。黄色いボタン（全軍突撃）に航空爆撃を重ねると阻止しやすい' : '大熱線を許した。この条件では爆撃が効かないので、黄色いボタン（全軍突撃）を早めに押そう';
-  if (!game.supUsed.length) return '支援要請を1回も使わなかった（回数限定だが、使いどころで戦況が大きく変わる）。' + COND_TIP[game.cond.id];
-  if (avg >= 3) return `退避が早め（平均 残り${avg.toFixed(1)}秒）。残り2秒まで待つと攻撃を続けられ、見切りも狙える`;
-  if (game.lost >= 2) return `部隊を${game.lost}つ失った。` + (game.bk.sweep ? '薙ぎ払いは横に逃げても当たる。ビル陰か、扇の手前に煙幕を' : '帯の中の部隊は早めに赤いボタンで逃がそう');
-  return COND_TIP[game.cond.id];
+  if (!game.flanked) return '戦車隊と航空隊に「回り込み」を指示すると、背後からダメージ2倍で早く倒せる';
+  if (avg >= 2.5) return `退避が早め（平均 残り${avg.toFixed(1)}秒）。残り2秒まで待つと攻撃を続けられ、見切りも狙える` + (game.supUsed.length ? '' : '。支援要請も使ってみよう');
+  if (!game.supUsed.length) return '支援要請を1回も使わなかった。回数限定だが、使いどころで戦況が大きく変わる';
+  if (game.lost >= 2) return `部隊を${game.lost}つ失った。` + (game.bk.sweep ? '薙ぎ払いは横に逃げても当たる。ビル陰か煙幕で' : '帯の中の部隊は早めに赤いボタンで逃がそう');
+  return '';
 }
+function nextTip(win) { const h = tipHead(win), c = COND_TIP[game.cond.id]; return h ? h + '\n' + c : c; }
 function showResult(t, r, html, best) { $('#rTitle').textContent = t; $('#rRank').textContent = r; $('#rText').innerHTML = html; $('#rBest').textContent = best; $('#result').hidden = false; }
 $('#again').onclick = () => { $('#result').hidden = true; $('#brief').hidden = true; $('#title').hidden = false; game = null; };
 
@@ -1348,7 +1565,9 @@ function openBrief(again) {
   $('#bKick').textContent = again ? '一時停止中。読み終えたら「再開」' : `防衛目標：${stage.name}　時間は止まっています。条件を読んで、支援の使い方を決めてから始めよう`;
   $('#bIcon').textContent = c.icon; $('#bName').textContent = '今回の条件：' + c.name; $('#bDesc').innerHTML = c.plain();
   $('#bSup').innerHTML = Object.keys(SUPPLY).map(kd => { const i = supInfo(kd); return `<div><b>${SUP_NAME[kd]}×${again ? game.sup[kd] : SUPPLY[kd]}</b>${i.chg ? '<span class="chg">条件で変化</span>' : ''} … ${esc(i.t)}</div>`; }).join('');
-  $('#bBest').textContent = again ? '' : bestLine();
+  const newbie = !again && Object.keys(loadBest()).length === 0;
+  $('#bBest').textContent = again || newbie ? '' : bestLine();
+  $('#bNew').hidden = !newbie;
   $('#briefGo').textContent = again ? '再開' : '作戦開始';
   $('#banner').classList.remove('on');
   $('#brief').hidden = false;
@@ -1367,9 +1586,9 @@ async function start() {
   if (!ready) { $('#loadMsg').textContent = '地図を読み込み中です…'; return false; }
   $('#start').disabled = true; $('#loadMsg').textContent = '街のデータを読み込み中…';
   game = null; setOrigin(stage.c);
-  map.jumpTo({ center: stage.c, zoom: 14.6, pitch: 0, bearing: 0 });
+  map.jumpTo({ center: stage.c, zoom: 14.6, pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
   if (!MOCK) { await new Promise(r => map.once('idle', r)); await sleep(300); }
-  newGame(); resizeTac(); openBrief(false);
+  newGame(Object.keys(loadBest()).length === 0); resizeTac(); openBrief(false);
   $('#title').hidden = true; $('#start').disabled = false; $('#loadMsg').textContent = '';
   return true;
 }
@@ -1384,7 +1603,7 @@ if (MOCK || QS.has('debug')) {
     K, KB, CONDS, cond: null, TYPES, get game() { return game; }, start,
     order: (o, type = 'all') => order(o, game.units.filter(u => !u.dead && (type === 'all' || u.type === type)), GLABEL[type] || type),
     move: (x, y, type = 'all') => issueMove(x, y, game.units.filter(u => !u.dead && (type === 'all' || u.type === type)), GLABEL[type] || type),
-    setSpeed: s => setSpeedUI(s), dodge: () => dodgeInBeam(), banner: () => bannerAction(), support: (kd, x, y) => supportCall(kd, x, y), reseed: n => { seed = n; },
+    setSpeed: s => setSpeedUI(s), tip: w => nextTip(w), shake, sfx, SND, map, dodge: () => dodgeInBeam(), banner: () => bannerAction(), support: (kd, x, y) => supportCall(kd, x, y), reseed: n => { seed = n; },
     sim(policy, maxSec = 600) {
       newGame(); game.headless = true;
       const api = { order: this.order, move: this.move, dodge: this.dodge, banner: this.banner, support: this.support, game };
