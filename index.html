@@ -428,16 +428,10 @@ function tilesetCenter(ts) {
   if (t) c = [t[0] * c[0] + t[4] * c[1] + t[8] * c[2] + t[12], t[1] * c[0] + t[5] * c[1] + t[9] * c[2] + t[13], t[2] * c[0] + t[6] * c[1] + t[10] * c[2] + t[14]];
   return ecefToLngLat(c);
 }
-async function geoidHeight([lng, lat]) {
-  // 国土地理院 ジオイド計算。取れない場合は日本の平均的な値で代用
-  try {
-    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 4000);
-    const r = await fetch(`https://vldb.gsi.go.jp/sokuchi/surveycalc/geoid/calcgh/cgi/geoidcalc.pl?outputType=json&latitude=${lat}&longitude=${lng}`, { signal: ctl.signal });
-    clearTimeout(tm);
-    const v = parseFloat((await r.json())?.OutputData?.geoidHeight);
-    if (isFinite(v)) return { v, src: '地理院' };
-  } catch (e) {}
-  return { v: 37, src: '概算' };
+function geoidHeight([lng, lat]) {
+  // 日本付近のジオイド高の概算（関東で約37m、北海道・九州で約30m前後）。ずれは「高さ補正」で調整
+  const v = 37 - 1.6 * Math.abs(lat - 35.7) - 0.9 * Math.abs(lng - 139.7) * (lng < 139.7 ? 0.3 : 1);
+  return { v: Math.max(25, Math.min(45, v)), src: '概算' };
 }
 
 function plLayer() {
@@ -471,7 +465,7 @@ $('#plShow').onclick = async () => {
     const ts = await (await fetch(d.url)).json();
     const center = tilesetCenter(ts);
     if (!center) throw new Error('範囲が不明');
-    const gh = await geoidHeight(center);
+    const gh = geoidHeight(center);
     plCur = { d, center, geoid: gh.v, label: `${d.city || ''}${d.ward || ''} ${lodLabel(d)}` };
     $('#plOffV').textContent = `ジオイド高 ${gh.v.toFixed(1)} m（${gh.src}）${+$('#plOff').value ? ' ' + (+$('#plOff').value > 0 ? '+' : '') + $('#plOff').value + ' m' : ''}`;
     // 建物の土台を地形と合わせるため、強調は 1 倍にする
