@@ -31,6 +31,14 @@ input[type=range]{flex:1;accent-color:var(--acc)}
 .sw{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}
 .sw input{width:20px;height:20px;accent-color:var(--acc)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}
+.pl{display:grid;gap:8px;padding:12px;border:1px solid var(--line);border-radius:12px}
+.pl h2{font-size:15px;margin:0}
+.pl select{font:inherit;font-size:16px;padding:7px 8px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);width:100%}
+.pl .st{font-size:12px;color:var(--sub);min-height:1.5em}
+.attr{max-height:240px;overflow:auto;margin-top:4px}
+.attr table{border-collapse:collapse;font-size:12px}
+.attr td{border-bottom:1px solid #e3e3e3;padding:2px 6px 2px 0;vertical-align:top}
+.attr td:first-child{color:#5b636c;white-space:nowrap}
 .hud{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:rgba(20,22,25,.82);color:#fff;font-size:13px;padding:6px 12px;border-radius:20px;z-index:2;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
 .maplibregl-popup-content{font:13px/1.5 system-ui,sans-serif;color:#1a1d21}
 .maplibregl-popup-content b{font-size:16px}
@@ -91,6 +99,25 @@ input[type=range]{flex:1;accent-color:var(--acc)}
       <button class="btn" id="flat">真上から</button>
     </div>
 
+    <div class="pl" id="pl">
+      <h2>PLATEAU 3D都市モデル</h2>
+      <button class="btn" id="plLoad">都市一覧を読み込む</button>
+      <div id="plForm" style="display:none;gap:8px">
+        <select id="plPref" aria-label="都道府県"></select>
+        <select id="plCity" aria-label="都市・区"></select>
+        <select id="plLod" aria-label="詳細度"></select>
+        <div class="row" style="gap:6px">
+          <button class="btn" id="plShow" style="flex:1">表示する</button>
+          <button class="btn" id="plClear">消す</button>
+        </div>
+        <div>
+          <label class="t" for="plOff">高さ補正　<span id="plOffV">自動</span></label>
+          <input id="plOff" type="range" min="-30" max="30" step="1" value="0" style="width:100%">
+        </div>
+      </div>
+      <div class="st" id="plSt">国交省 Project PLATEAU の建物を3Dで重ねます。建物をタップで属性表示。</div>
+    </div>
+
     <div>
       <label class="t">名所へジャンプ</label>
       <div class="seg" id="spots"></div>
@@ -102,6 +129,8 @@ input[type=range]{flex:1;accent-color:var(--acc)}
 <div class="hud" id="hud">読み込み中…</div>
 
 <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/deck.gl@9.4.2/dist.min.js"></script>
+<script src="https://unpkg.com/@loaders.gl/3d-tiles@4.5.5/dist/dist.min.js"></script>
 <script>
 window.addEventListener('error', e => {
   const m = e.error?.message || e.message || '不明なエラー';
@@ -285,6 +314,7 @@ $('#results').addEventListener('click', e => { const b = e.target.closest('butto
 /* ---- クリックで標高（国土地理院 標高API） ---- */
 let popup;
 map.on('click', async e => {
+  if (showPlateauAttr(e)) return;
   const { lng, lat } = e.lngLat;
   popup?.remove();
   popup = new maplibregl.Popup({ closeButton: true, maxWidth: '260px' })
@@ -300,6 +330,211 @@ map.on('click', async e => {
     popup.setHTML(`標高を取得できませんでした<br>${lat.toFixed(5)}, ${lng.toFixed(5)}`);
   }
 });
+
+/* ---- PLATEAU 3D都市モデル（3D Tiles） ---- */
+const PL_API = 'https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets';
+const hasDeck = !!(window.deck && window.loaders && window.loaders.Tiles3DLoader);
+let overlay = null, plGroups = null, plCur = null, plGeoid = null;
+const plSt = t => { $('#plSt').textContent = t; };
+const isMobile = matchMedia('(max-width:600px), (pointer:coarse)').matches;
+
+if (!hasDeck) { $('#plLoad').disabled = true; plSt('3D Tiles用ライブラリを読み込めませんでした'); }
+else {
+  overlay = new deck.MapboxOverlay({ interleaved: true, layers: [] });
+  map.addControl(overlay);
+}
+
+async function fetchWithProgress(url, label) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  if (!r.body || !r.body.getReader) return r.json();
+  const rd = r.body.getReader(), chunks = []; let n = 0;
+  for (;;) {
+    const { done, value } = await rd.read(); if (done) break;
+    chunks.push(value); n += value.length;
+    plSt(`${label}… ${(n / 1048576).toFixed(1)} MB`);
+  }
+  const buf = new Uint8Array(n); let o = 0;
+  for (const c of chunks) { buf.set(c, o); o += c.length; }
+  return JSON.parse(new TextDecoder().decode(buf));
+}
+
+$('#plLoad').onclick = async () => {
+  $('#plLoad').disabled = true;
+  try {
+    const j = await fetchWithProgress(PL_API, '都市一覧を取得中');
+    const g = new Map();
+    for (const d of j.datasets || []) {
+      if (d.type_en !== 'bldg' || d.format !== '3D Tiles' || !d.url) continue;
+      const pref = d.pref || '不明', place = [d.city, d.ward].filter(Boolean).join(' ') || d.name;
+      if (!g.has(pref)) g.set(pref, new Map());
+      const cities = g.get(pref);
+      if (!cities.has(place)) cities.set(place, []);
+      cities.get(place).push(d);
+    }
+    plGroups = g;
+    const prefs = [...g.keys()].sort((a, b) => {
+      const ca = [...g.get(a).values()][0][0].pref_code || '', cb = [...g.get(b).values()][0][0].pref_code || '';
+      return ca.localeCompare(cb);
+    });
+    $('#plPref').innerHTML = prefs.map(p => `<option>${esc(p)}</option>`).join('');
+    $('#plPref').value = prefs.includes('東京都') ? '東京都' : prefs[0];
+    fillCities();
+    $('#plLoad').hidden = true; $('#plForm').style.display = 'grid';
+    let n = 0; g.forEach(c => n += c.size);
+    plSt(`${n} 地域の建物モデルが見つかりました`);
+  } catch (err) {
+    $('#plLoad').disabled = false;
+    plSt('都市一覧を取得できませんでした（' + err.message + '）');
+  }
+};
+
+function fillCities() {
+  const cities = plGroups.get($('#plPref').value);
+  const names = [...cities.keys()].sort((a, b) => (cities.get(a)[0].ward_code || cities.get(a)[0].city_code || '').localeCompare(cities.get(b)[0].ward_code || cities.get(b)[0].city_code || ''));
+  $('#plCity').innerHTML = names.map(c => `<option>${esc(c)}</option>`).join('');
+  fillLods();
+}
+function lodLabel(d) { return `LOD${d.lod}${d.texture ? '・テクスチャ付き' : ''}（${d.year}年度）`; }
+function fillLods() {
+  const list = plGroups.get($('#plPref').value).get($('#plCity').value) || [];
+  // LOD×テクスチャごとに最新年度を残す
+  const best = new Map();
+  for (const d of list) {
+    const k = d.lod + '|' + !!d.texture;
+    if (!best.has(k) || +d.year > +best.get(k).year) best.set(k, d);
+  }
+  const opts = [...best.values()].sort((a, b) => (+a.lod - +b.lod) || (!!a.texture - !!b.texture));
+  // スマホでは軽いもの、PCでは詳しいものを既定に
+  const def = isMobile ? opts[0] : opts[opts.length - 1];
+  $('#plLod').innerHTML = opts.map(d => `<option value="${esc(d.id)}"${d === def ? ' selected' : ''}>${esc(lodLabel(d))}</option>`).join('');
+  $('#plLod')._opts = opts;
+}
+$('#plPref').addEventListener('change', fillCities);
+$('#plCity').addEventListener('change', fillLods);
+
+function ecefToLngLat([x, y, z]) {
+  const a = 6378137, e2 = 6.69437999014e-3, b = a * Math.sqrt(1 - e2), ep2 = (a * a - b * b) / (b * b);
+  const p = Math.hypot(x, y), th = Math.atan2(z * a, p * b);
+  const lat = Math.atan2(z + ep2 * b * Math.sin(th) ** 3, p - e2 * a * Math.cos(th) ** 3);
+  return [Math.atan2(y, x) * 180 / Math.PI, lat * 180 / Math.PI];
+}
+function tilesetCenter(ts) {
+  const bv = ts.root?.boundingVolume || {};
+  if (bv.region) { const r = bv.region; return [(r[0] + r[2]) / 2 * 180 / Math.PI, (r[1] + r[3]) / 2 * 180 / Math.PI]; }
+  let c = bv.box ? bv.box.slice(0, 3) : bv.sphere ? bv.sphere.slice(0, 3) : null;
+  if (!c) return null;
+  const t = ts.root.transform;
+  if (t) c = [t[0] * c[0] + t[4] * c[1] + t[8] * c[2] + t[12], t[1] * c[0] + t[5] * c[1] + t[9] * c[2] + t[13], t[2] * c[0] + t[6] * c[1] + t[10] * c[2] + t[14]];
+  return ecefToLngLat(c);
+}
+async function geoidHeight([lng, lat]) {
+  // 国土地理院 ジオイド計算。取れない場合は日本の平均的な値で代用
+  try {
+    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 4000);
+    const r = await fetch(`https://vldb.gsi.go.jp/sokuchi/surveycalc/geoid/calcgh/cgi/geoidcalc.pl?outputType=json&latitude=${lat}&longitude=${lng}`, { signal: ctl.signal });
+    clearTimeout(tm);
+    const v = parseFloat((await r.json())?.OutputData?.geoidHeight);
+    if (isFinite(v)) return { v, src: '地理院' };
+  } catch (e) {}
+  return { v: 37, src: '概算' };
+}
+
+function plLayer() {
+  if (!plCur) return null;
+  const off = plCur.geoid + +$('#plOff').value;   // 楕円体高 → 標高 に下げる量
+  const [lng, lat] = plCur.center.map(v => v * Math.PI / 180);
+  const n = [Math.cos(lat) * Math.cos(lng), Math.cos(lat) * Math.sin(lng), Math.sin(lat)];
+  let loaded = 0;
+  return new deck.Tile3DLayer({
+    id: 'plateau-' + plCur.d.id + '-' + off,
+    data: plCur.d.url,
+    loader: loaders.Tiles3DLoader,
+    pickable: true,
+    loadOptions: { tileset: { maximumScreenSpaceError: isMobile ? 24 : 12, throttleRequests: true } },
+    onTilesetLoad: ts => {
+      const m = ts.modelMatrix.clone();
+      m[12] = -off * n[0]; m[13] = -off * n[1]; m[14] = -off * n[2];
+      ts.modelMatrix = m;
+    },
+    onTileLoad: () => { loaded++; plSt(`${plCur.label}：タイル ${loaded} 枚読み込み`); },
+    onTileError: (t, msg) => console.warn('PLATEAU tile error', msg),
+  });
+}
+function plRender() { overlay?.setProps({ layers: [plLayer()].filter(Boolean) }); }
+
+$('#plShow').onclick = async () => {
+  const d = ($('#plLod')._opts || []).find(o => o.id === $('#plLod').value);
+  if (!d) return;
+  plSt('モデル情報を取得中…');
+  try {
+    const ts = await (await fetch(d.url)).json();
+    const center = tilesetCenter(ts);
+    if (!center) throw new Error('範囲が不明');
+    const gh = await geoidHeight(center);
+    plCur = { d, center, geoid: gh.v, label: `${d.city || ''}${d.ward || ''} ${lodLabel(d)}` };
+    $('#plOffV').textContent = `ジオイド高 ${gh.v.toFixed(1)} m（${gh.src}）${+$('#plOff').value ? ' ' + (+$('#plOff').value > 0 ? '+' : '') + $('#plOff').value + ' m' : ''}`;
+    // 建物の土台を地形と合わせるため、強調は 1 倍にする
+    $('#exag').value = 1; $('#exagV').textContent = '1.0'; applyTerrain();
+    // OpenFreeMap の建物と重ならないように隠す
+    $('#tBld').checked = false; $('#tBld').dispatchEvent(new Event('change'));
+    if ($('#tGlobe').checked) { $('#tGlobe').checked = false; $('#tGlobe').dispatchEvent(new Event('change')); }
+    plRender();
+    stopOrbit();
+    map.flyTo({ center, zoom: 15.5, pitch: 60, duration: 3000, essential: true });
+    plSt(`${plCur.label} を表示中`);
+  } catch (err) {
+    plSt('モデルを読み込めませんでした（' + err.message + '）');
+  }
+};
+$('#plClear').onclick = () => { plCur = null; plRender(); plSt('PLATEAUの建物を消しました'); };
+$('#plOff').addEventListener('change', () => {
+  if (!plCur) return;
+  const v = +$('#plOff').value;
+  $('#plOffV').textContent = `ジオイド高 ${plCur.geoid.toFixed(1)} m ${v ? (v > 0 ? '+' : '') + v + ' m' : ''}`;
+  plRender();
+});
+
+/* 建物の属性 */
+function featureProps(tile, idx) {
+  const c = tile?.content; if (!c || idx == null || idx < 0) return null;
+  const out = {};
+  const bt = c.batchTableJson;
+  if (bt) for (const k in bt) { const v = Array.isArray(bt[k]) ? bt[k][idx] : undefined; if (v != null) out[k] = v; }
+  const meta = c.gltf?.extensions?.EXT_structural_metadata || c.gltf?.json?.extensions?.EXT_structural_metadata;
+  for (const t of meta?.propertyTables || []) {
+    for (const k in t.properties || {}) {
+      const p = t.properties[k]; const arr = p?.data ?? p?.values ?? p;
+      const v = arr && typeof arr === 'object' && 'length' in arr ? arr[idx] : undefined;
+      if (v != null && v !== '') out[k] = v;
+    }
+  }
+  return Object.keys(out).length ? out : null;
+}
+const PRIORITY = ['名称', 'name', '建物ID', 'gml_id', '用途', 'usage', '計測高さ', 'measuredHeight', '地上階数', 'storeysAboveGround', '建築年', 'yearOfConstruction', '構造種別', '延床面積'];
+function showPlateauAttr(e) {
+  if (!overlay || !plCur) return false;
+  let info;
+  try { info = overlay.pickObject({ x: e.point.x, y: e.point.y, radius: 2 }); } catch (err) { return false; }
+  if (!info || !String(info.layer?.id).startsWith('plateau')) return false;
+  const props = featureProps(info.object, info.index);
+  let rows = '';
+  if (props) {
+    const keys = Object.keys(props).sort((a, b) => {
+      const ia = PRIORITY.findIndex(p => a.includes(p)), ib = PRIORITY.findIndex(p => b.includes(p));
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    }).slice(0, 40);
+    rows = keys.map(k => {
+      let v = props[k]; if (typeof v === 'object') v = JSON.stringify(v);
+      return `<tr><td>${esc(k)}</td><td>${esc(String(v).slice(0, 120))}</td></tr>`;
+    }).join('');
+  }
+  popup?.remove();
+  popup = new maplibregl.Popup({ maxWidth: '320px' }).setLngLat(e.lngLat)
+    .setHTML(`<b>PLATEAU 建物</b><div class="attr">${rows ? `<table>${rows}</table>` : 'このモデルには属性情報が含まれていません'}</div><small>出典：国土交通省 Project PLATEAU</small>`)
+    .addTo(map);
+  return true;
+}
 
 /* ---- HUD ---- */
 map.on('move', () => {

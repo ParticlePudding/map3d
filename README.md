@@ -11,6 +11,7 @@
 - 地名・住所検索（国土地理院 住所検索API）
 - クリックで標高表示（国土地理院 標高API）
 - 周回カメラ、地球儀表示、名所ジャンプ、現在地、全画面
+- PLATEAU 3D都市モデルの表示（都市・詳細度を選択、建物タップで属性表示）
 - 表示位置をURLに保存（リンクで視点を共有）
 
 ## ローカルで動かす
@@ -24,3 +25,5 @@ python -m http.server 8000
 - [OpenFreeMap](https://openfreemap.org/)（© OpenStreetMap contributors）
 - [国土地理院タイル・API](https://maps.gsi.go.jp/development/ichiran.html)
 - [Mapzen / AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)
+- [Project PLATEAU（国土交通省）](https://www.mlit.go.jp/plateau/) 3D都市モデル（データカタログAPI経由の3D Tiles）
+- [deck.gl](https://deck.gl/) / [loaders.gl](https://loaders.gl/)
