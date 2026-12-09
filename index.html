@@ -538,7 +538,7 @@ function showPlateauAttr(e) {
   if (props) {
     const used = new Set();
     for (const [label, keys, unit = ''] of LABELS) {
-      const k = Object.keys(props).find(k => keys.some(s => k === s || k.endsWith(s)));
+      const k = Object.keys(props).find(k => keys.some(s => k === s || k.endsWith(':' + s) || (s.length > 6 && k.endsWith(s))));
       if (!k || used.has(k)) continue;
       used.add(k);
       const v = fmt(props[k]); if (!v || v === '-9999') continue;
