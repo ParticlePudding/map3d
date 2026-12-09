@@ -33,6 +33,15 @@ button{font:inherit;color:inherit;cursor:pointer}
   .sec.supsec .lbl{display:none}.sup .tb{min-height:34px}
   .sec.logsec .log{min-height:0;max-height:2.9em;overflow:hidden;font-size:11px}
   .sec.logsec .log div:nth-child(n+3){display:none}
+  #grp{display:none}
+  .ord{margin-top:0}
+  .ord .tb.mob{display:block}
+  .ord [data-o=flank]{order:1}.ord [data-o=attack]{order:2}.ord [data-o=cover]{order:3}.ord [data-o=auto]{order:4}#ordMore{order:5}
+  .ord [data-o=move],.ord [data-o=retreat]{display:none;order:6;grid-column:span 3}
+  .ord.more [data-o=move],.ord.more [data-o=retreat]{display:block}
+  .overlay.brief .box{font-size:12.5px}
+  #brief.overlay{padding:12px;background:rgba(5,6,8,.93)}
+  .view .pchip{bottom:6px}
 }
 .hud{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:8px;z-index:3;pointer-events:none}
 .card{background:rgba(18,20,24,.86);border:1px solid var(--line);border-radius:10px;backdrop-filter:blur(6px)}
@@ -64,9 +73,31 @@ button{font:inherit;color:inherit;cursor:pointer}
 .sup .tb b{color:var(--gold);margin-left:3px}.sup .tb:disabled{opacity:.35}.sup .tb.on{background:var(--gold);color:#1a1200}
 .cond{display:inline-block;font-size:11px;font-weight:700;padding:0 6px;border-radius:5px;background:#5e5ce6;color:#fff;vertical-align:2px;white-space:nowrap}
 .pop.big{font-size:22px;color:#7dffb0}
+.cond.tap{pointer-events:auto;cursor:pointer;border:0;font:inherit;font-size:11px;font-weight:700;line-height:1.5}
+.cond.tap::after{content:"？";display:inline-block;margin-left:4px;width:14px;height:14px;line-height:14px;border-radius:50%;background:#fff;color:#5e5ce6;font-size:10px;text-align:center;vertical-align:1px}
+.ord .mob{display:none}
+#gcyc{border-color:rgba(255,197,51,.6);color:var(--gold)}
+#ordMore.on{background:var(--panel2);color:var(--ink);border-color:var(--ink)}
+.overlay.brief{background:rgba(5,6,8,.9);align-items:start}
+.brief .box{text-align:left;font-size:13px;margin:auto 0}
+.brief h2{font-family:"Dela Gothic One",sans-serif;font-weight:400;font-size:clamp(24px,6vw,34px);margin:0 0 2px;color:#fff;text-align:center}
+.brief .kick{font-size:12px;color:var(--sub);text-align:center;margin:0 0 10px}
+.ccard{background:linear-gradient(135deg,rgba(94,92,230,.35),rgba(94,92,230,.12));border:1px solid rgba(160,158,255,.55);border-radius:12px;padding:10px 14px;margin:0 0 10px}
+.ccard .cn{font-family:"Dela Gothic One",sans-serif;font-size:22px;color:#fff;display:flex;align-items:center;gap:10px}
+.ccard .ci{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:9px;background:#5e5ce6;font-size:18px;font-family:"Noto Sans JP",sans-serif;font-weight:700}
+.ccard p{margin:6px 0 0;color:#e9e6ff;line-height:1.6}
+.bsec{background:rgba(255,255,255,.05);border-radius:10px;padding:8px 12px;margin:0 0 10px;color:var(--sub);line-height:1.55}
+.bsec h3{margin:0 0 4px;font-size:12px;color:var(--ink)}
+.bsec div{margin:2px 0}.bsec b{color:var(--ink)}
+.bsec .chg{display:inline-block;font-size:10px;font-weight:700;padding:0 5px;border-radius:4px;background:#5e5ce6;color:#fff;margin-left:4px;vertical-align:1px}
+.brief .bbest{color:var(--gold);font-size:12px;text-align:center;margin:0 0 8px;min-height:1em}
+.pchip{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:4;display:none;align-items:center;gap:8px;background:rgba(18,20,24,.92);border:1px solid var(--gold);border-radius:22px;padding:4px 6px 4px 14px;font-weight:700;font-size:13px;white-space:nowrap}
+.pchip.on{display:flex}
+.pchip button{border:0;border-radius:16px;background:var(--gold);color:#1a1200;font-weight:700;padding:5px 14px}
+.banner span{display:inline-block;max-width:min(92%,640px);padding:0 12px;line-height:1.4}
 .flash.mk{background:#34c759}
 .pop{position:absolute;transform:translate(-50%,-100%);pointer-events:none;z-index:3;font-weight:700;font-size:14px;color:#7dffb0;text-shadow:0 2px 0 #000,0 0 8px #000;white-space:nowrap;transition:transform .9s ease-out,opacity .9s ease-in}
-.best{color:var(--gold);font-size:13px;margin:-6px 0 12px}
+.best{color:var(--gold);font-size:13px;margin:-6px 0 12px;white-space:pre-line}
 .warn button{pointer-events:none;margin-left:8px;border:0;border-radius:14px;background:#fff;color:#c00;font-weight:700;padding:4px 10px;font-size:13px}
 .warn.on button{pointer-events:auto}
 .sec{padding:10px 12px;border-bottom:1px solid var(--line)}
@@ -116,7 +147,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div id="map"></div>
     <div class="hud">
       <div class="card boss">
-        <div class="nm"><span><b>怪獣ザグルム</b> <span class="cond" id="kCond"></span></span><span id="kInfo"></span></div>
+        <div class="nm"><span><b>怪獣ザグルム</b> <button class="cond tap" id="kCond" title="タップで今回の条件と支援の説明を表示（停止します）"></button></span><span id="kInfo"></span></div>
         <div class="bar"><i id="kHp"></i></div>
         <div class="nm sm"><span>振り向きゲージ<span class="lx">（背後から撃つとたまる。満タンで反撃）</span></span><span id="kTurnTxt"></span></div>
         <div class="bar thin"><i id="kTurn" style="width:0"></i></div>
@@ -125,6 +156,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     </div>
     <div class="warn" id="warn"><span id="warnT">熱線の予兆！</span><button id="dodgeBtn">帯の中を退避</button></div>
     <div class="banner" id="banner"><b id="bnT"></b><span id="bnS"></span></div>
+    <div class="pchip" id="pchip"><span>一時停止中（指示は出せます）</span><button id="resume">再開</button></div>
   </div>
 
   <aside class="side">
@@ -145,9 +177,9 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div class="sec supsec">
       <p class="lbl">支援要請（回数限定。使いどころは自分で決める）</p>
       <div class="sup" id="sup">
-        <button class="tb" data-s="bomb" title="1.5秒後に着弾。5秒硬直。予兆中なら熱線を中断、大熱線なら阻止+600">航空爆撃<b>2</b></button>
-        <button class="tb" data-s="smoke" title="マップでタップした地点に25秒、熱線をさえぎる煙">煙幕<b>2</b></button>
-        <button class="tb" data-s="reinf" title="撃破された部隊を1つ再配置。損失がなければ臨時の戦車が60秒参戦">増援<b>1</b></button>
+        <button class="tb" data-s="bomb" title="">航空爆撃<b>2</b></button>
+        <button class="tb" data-s="smoke" title="">煙幕<b>2</b></button>
+        <button class="tb" data-s="reinf" title="">増援<b>1</b></button>
       </div>
     </div>
     <div class="sec">
@@ -159,12 +191,14 @@ button{font:inherit;color:inherit;cursor:pointer}
         <button class="tb" data-g="jet">航空隊</button>
       </div>
       <div class="ord" id="ord">
+        <button class="tb mob" id="gcyc" title="指示する部隊を切り替え">全部隊</button>
         <button class="tb" data-o="auto">自動</button>
         <button class="tb" data-o="attack">突撃</button>
         <button class="tb" data-o="flank">回り込み</button>
         <button class="tb" data-o="move">地点へ</button>
         <button class="tb" data-o="cover">ビル陰</button>
         <button class="tb" data-o="retreat">退避</button>
+        <button class="tb mob" id="ordMore">その他</button>
       </div>
     </div>
     <div class="sec unitsec"><div class="units" id="units"></div></div>
@@ -186,13 +220,31 @@ button{font:inherit;color:inherit;cursor:pointer}
       <b>地点へ</b>…マップをタップした場所へ　<b>ビル陰</b>…近くの高層ビルの裏に隠れる　<b>退避</b>…撃つのをやめて距離を取り、熱線もすばやく避ける<br>
       怪獣の背中が光ったら<b>熱線</b>（直撃で撃破）。部隊は<b>指示しないと避けるのが遅れる</b>。予兆が出たら<b>退避</b>か<b>ビル陰</b>を。高層ビルは熱線を一度だけ防ぐ。<br>
       <b>停止</b>中に指示を出してから再開もできます。2倍速でも予兆の間だけ等速になります。<br>
-      <b>支援要請</b>（回数限定）…<b>航空爆撃</b>：1.5秒後に着弾して怪獣を硬直させ、予兆中なら熱線を中断（大熱線は中断できないが阻止に大きく効く）　<b>煙幕</b>：タップした地点に熱線をさえぎる煙　<b>増援</b>：撃破された部隊を1つ呼び戻す（損失がなければ臨時の戦車が60秒参戦）。<b>いつ使うかが作戦の要</b>。<br>
-      予兆には残り秒数が出ます。帯を抜けるのにかかる時間ギリギリで退避して無傷なら<b>見切り</b>（得点に加点）。<br>
-      怪獣は体力が減ると<b>激昂</b>（扇形の<b>薙ぎ払い熱線</b>：横に逃げても当たる。ビル陰か遠くへ）、最後は防衛目標へ<b>大熱線</b>を溜める。溜めの間に<b>全軍突撃</b>で阻止せよ（許すと怪獣が回復する）。
+      <b>支援要請</b>（回数限定）…<b>航空爆撃</b>：少し後に着弾して怪獣を<b>硬直</b>（数秒動けない＝攻め時）させ、予兆中なら熱線を中断（大熱線は中断できないが阻止に大きく効く）　<b>煙幕</b>：タップした地点に熱線をさえぎる煙　<b>増援</b>：撃破された部隊を1つ呼び戻す（損失がなければ臨時の戦車が60秒参戦）。<b>いつ使うかが作戦の要</b>。<br>
+      予兆（熱線の前ぶれ）には残り秒数が出ます。帯を抜けるのにかかる時間ギリギリで退避して無傷なら<b>見切り</b>（得点に加点）。<br>
+      怪獣は体力が減ると<b>激昂</b>（扇形の<b>薙ぎ払い熱線</b>：横に逃げても当たる。ビル陰か遠くへ）、最後は防衛目標へ<b>大熱線</b>を溜める。溜めの間に<b>全軍突撃</b>で攻撃を集めれば止められる＝<b>阻止</b>（許すと怪獣が回復する）。
     </div>
-    <p class="sub" style="margin:0 0 10px;font-size:13px;color:#c9b8ff">出撃ごとに<b style="color:#fff">試合条件</b>（重殻個体・荒天・短気な個体・執念の個体）が1つ決まり、有効な支援の使い方が変わる。</p>
+    <p class="sub" style="margin:0 0 10px;font-size:13px;color:#c9b8ff">出撃ごとに<b style="color:#fff">試合条件</b>（重殻個体・荒天・短気な個体・執念の個体）が1つ決まる。出撃後、時間が止まった状態で<b style="color:#fff">作戦ブリーフィング</b>が出るので、条件を読んでから作戦を始めよう。</p>
     <button class="go" id="start">出撃</button>
     <p class="sub" id="loadMsg" style="margin-top:10px;font-size:12px"></p>
+  </div>
+</div>
+
+<div class="overlay brief" id="brief" hidden>
+  <div class="box">
+    <h2>作戦ブリーフィング</h2>
+    <p class="kick" id="bKick"></p>
+    <div class="ccard"><div class="cn"><span class="ci" id="bIcon"></span><span id="bName"></span></div><p id="bDesc"></p></div>
+    <div class="bsec"><h3>支援要請（今回の条件での効果。回数限定）</h3><div id="bSup"></div></div>
+    <div class="bsec"><h3>用語</h3>
+      <div><b>予兆</b>…熱線の前ぶれ。背中が光り、赤い帯が出る。帯の中の部隊を退避させる</div>
+      <div><b>硬直</b>…怪獣が数秒動けない状態。突撃の好機</div>
+      <div><b>激昂・薙ぎ払い</b>…体力が減ると怒り、扇形の熱線を使う。横に逃げても当たるので、ビル陰か煙幕で防ぐ</div>
+      <div><b>大熱線・阻止</b>…最後に防衛目標を狙う長い溜め。溜めの間に攻撃を集めると止められる（阻止）</div>
+      <div><b>見切り</b>…予兆の残りギリギリで退避して無傷。得点に加点</div>
+    </div>
+    <p class="bbest" id="bBest"></p>
+    <button class="go" id="briefGo">作戦開始</button>
   </div>
 </div>
 
@@ -236,21 +288,36 @@ const TYPES = {
   jet:     { label: '戦闘機',   hp: 60,  speed: 55, range: 200, dmg: 22, cd: 1.8, fly: true,  los: false, keep: 175, atkKeep: 115 },
 };
 const ORDERS = { auto: '自動', attack: '突撃', flank: '回り込み', move: '地点へ', cover: 'ビル陰', retreat: '退避' };
-const K = { stagAll: 1, hp: 15500, speed: 2.5, rage: 1.45, tailR: 120, tailDmg: 18, tailCd: 3, biteR: 140, biteDmg: 18, biteCd: 3.5, beamCd: 30, beamCdRage: 19, cdVar: .4, gapMin: 4, gapMax: 16, charge: 3.5, beamLen: 480, beamW: 38, beamDmg: 120, stompR: 42,
+const K = { stagAll: 1, dmgMul: 1, hp: 15500, speed: 2.5, rage: 1.45, tailR: 120, tailDmg: 18, tailCd: 3, biteR: 140, biteDmg: 18, biteCd: 3.5, beamCd: 30, beamCdRage: 19, cdVar: .4, gapMin: 4, gapMax: 16, charge: 3.5, beamLen: 480, beamW: 38, beamDmg: 120, stompR: 42,
   backMul: 2.0, atkRate: 1.3, react: 0.8, turnAt: 600, coverR: 260, minGap: 6,
   qCharge: 3.0, qLen: 300, qW: 26, qDmg: 100, stagger: 4, staggerMul: 2.5, atkDur: 7, atkSpeed: 1.5,
   p2: .6, p3: .25, p2Speed: 1.25, p3Speed: 1.4,
   sweepArc: .61, sweepLen: 300, sweepCharge: 4, sweepDmg: 90, sweepP: .6,
   finalCharge: 7, finalBreak: 1300, finalW: 60, finalDmg: 200, finalStagger: 8, finalCd: 40, finalPenalty: 15, finalHeal: .1, firstCharge: 6,
-  bombDelay: 1.5, bombDmg: 250, bombStag: 5, bombFinal: 600, smokeR: 55, smokeDur: 25, mikiriSlack: 1, mikiriWait: 1, mikiriPts: 2, mikiriMax: 8, reinfDur: 60 };
+  bombDelay: 1.5, bombCancel: 1, bombDmg: 250, bombStag: 5, bombFinal: 600, smokeR: 55, smokeDur: 25, mikiriSlack: 1, mikiriWait: 1, mikiriPts: 2, mikiriMax: 8, reinfDur: 60 };
 const KB = { ...K };   // 試合条件をかける前の基準値
 // 試合条件：出撃ごとに1つ抽選。条件で有利な支援の使い方が変わる
 const CONDS = [
-  { id: 'armor', name: '重殻個体', desc: '体力+15%。爆撃の硬直が2倍（10秒）、硬直中は殻が割れて全部隊の与ダメージ1.6倍', k: () => ({ hp: Math.round(KB.hp * 1.15), bombStag: KB.bombStag * 2, stagAll: 1.6 }) },
-  { id: 'storm', name: '荒天', desc: '爆撃の着弾が遅い（3.5秒）。煙幕は広く長持ち（半径75m・50秒）', k: () => ({ bombDelay: 3.5, smokeR: 75, smokeDur: 50 }) },
-  { id: 'rage', name: '短気な個体', desc: '体力80%で激昂。薙ぎ払い熱線が多い', k: () => ({ p2: .8, sweepP: .75 }) },
-  { id: 'tenacious', name: '執念の個体', desc: '大熱線が強い（阻止1800・25秒ごとに再び溜める）', k: () => ({ finalBreak: 1800, finalCd: 25 }) },
+  { id: 'armor', name: '重殻個体', icon: '殻', desc: '体力が多い。爆撃で長く止まり、その間はどの攻撃もよく効く',
+    plain: () => `硬い殻をまとった個体。体力がいつもより多い（+15%）。<br>航空爆撃を当てると<b>${K.bombStag}秒</b>（いつもの2倍）動けなくなる。怪獣が動けない間（熱線の後の硬直も含む）は殻が割れて、<b>どの部隊の攻撃も${K.stagAll}倍</b>効く。`,
+    k: () => ({ hp: Math.round(KB.hp * 1.15), bombStag: KB.bombStag * 2, stagAll: 1.6 }) },
+  { id: 'storm', name: '荒天', icon: '雨', desc: '爆撃で熱線の溜めを止められない。煙幕は広く長持ち。熱線が多く、部隊の攻撃が少し弱い',
+    plain: () => `激しい雨。航空爆撃は<b>熱線の溜めを止められない</b>（大熱線の阻止には効く）。そのかわり当たれば<b>${K.bombStag}秒</b>動けなくなる。<br>煙幕は雨で<b>広く長く</b>残る。雷雲のせいで、怪獣が<b>熱線を撃つ間隔が短い</b>。雨で照準が乱れ、部隊の攻撃が<b>少し弱い</b>（${Math.round(K.dmgMul * 100)}%）。`,
+    k: () => ({ bombDelay: 2.5, bombCancel: 0, bombStag: 8, smokeR: 75, smokeDur: 50, beamCd: 24, beamCdRage: 15, dmgMul: .94 }) },
+  { id: 'rage', name: '短気な個体', icon: '怒', desc: '早く激昂し、薙ぎ払い熱線が多い',
+    plain: () => `怒りっぽい個体。体力が<b>${Math.round(K.p2 * 100)}%</b>まで減っただけで激昂する（ふつうは${Math.round(KB.p2 * 100)}%）。<br>激昂すると、扇形に広がる<b>薙ぎ払い熱線</b>をよく使う（激昂後の熱線の約${Math.round(K.sweepP * 100)}%。ふつうは${Math.round(KB.sweepP * 100)}%）。`,
+    k: () => ({ p2: .8, sweepP: .75 }) },
+  { id: 'tenacious', name: '執念の個体', icon: '執', desc: '大熱線が止めにくく、何度も溜め直す',
+    plain: () => `大熱線へのこだわりが強い個体。<br>大熱線を止めるのに、いつもの<b>約${(K.finalBreak / KB.finalBreak).toFixed(1)}倍</b>の攻撃が要る。止めても<b>約${K.finalCd}秒</b>で再び溜め始める（ふつうは${KB.finalCd}秒）。`,
+    k: () => ({ finalBreak: 1800, finalCd: 25 }) },
 ];
+// 支援要請の説明（今回の条件の値から作る）。chg は条件で基準値から変わったか
+function supInfo(kd) {
+  if (kd === 'bomb') return { t: `${K.bombDelay}秒後に着弾し、怪獣を${K.bombStag}秒硬直させる。` + (K.bombCancel ? '熱線の予兆中なら溜めを止める。' : '熱線の溜めは止められない。') + `大熱線の溜め中なら阻止に大きく効く`,
+    chg: K.bombDelay !== KB.bombDelay || K.bombStag !== KB.bombStag || K.bombCancel !== KB.bombCancel || K.stagAll !== KB.stagAll };
+  if (kd === 'smoke') return { t: `作戦マップでタップした地点に、半径${K.smokeR}mの煙を${K.smokeDur}秒。煙を通る熱線をさえぎる`, chg: K.smokeR !== KB.smokeR || K.smokeDur !== KB.smokeDur };
+  return { t: `撃破された部隊を1つ呼び戻す。損失がなければ臨時の戦車が${K.reinfDur}秒参戦`, chg: false };
+}
 const COND_Q = QS.get('cond');
 const SUPPLY = { bomb: 2, smoke: 2, reinf: 1 };
 const SUP_NAME = { bomb: '航空爆撃', smoke: '煙幕', reinf: '増援' };
@@ -509,8 +576,8 @@ function newGame() {
   renderUnits(); setGroupUI(); renderSup();
   map.easeTo({ center: xyToLngLat(k.x * .45, k.y * .45), zoom: 15.1, pitch: 55, bearing: (Math.atan2(k.x, k.y) * 180 / Math.PI) + 180, duration: 1500 });
   logMsg(`怪獣ザグルムが上陸！ 今回の条件：${cond.name}（${cond.desc}）`);
-  $('#kCond').textContent = cond.name; $('#kCond').title = cond.desc;
-  setTimeout(() => game && !game.headless && game.t < 5 && showBanner('条件：' + cond.name, cond.desc, 3500), 300);
+  $('#kCond').textContent = cond.name;
+  document.querySelectorAll('#sup .tb').forEach(b => { b.title = supInfo(b.dataset.s).t; });
 }
 
 /* ===== シミュレーション（判定はすべてここ。見た目は syncVisuals） ===== */
@@ -611,7 +678,7 @@ function unitAI(u, dt) {
   u.cd -= dt;
   if (u.cd <= 0 && order !== 'retreat' && d <= T.range && !(T.los && blocked(u.x, u.y, k.x, k.y, BLOCK_H))) {
     u.cd = T.cd * (.9 + rnd() * .2) / (order === 'attack' ? K.atkRate : 1);
-    const back = behind(u, k), dmg = Math.round(T.dmg * (back ? K.backMul : 1) * (order === 'attack' && (k.state === 'stagger' || (k.state === 'charge' && k.beam && k.beam.kind === 'final')) ? K.staggerMul : 1) * (k.state === 'stagger' ? K.stagAll : 1) * (.9 + rnd() * .2));
+    const back = behind(u, k), dmg = Math.round(T.dmg * (back ? K.backMul : 1) * (order === 'attack' && (k.state === 'stagger' || (k.state === 'charge' && k.beam && k.beam.kind === 'final')) ? K.staggerMul : 1) * (k.state === 'stagger' ? K.stagAll : 1) * K.dmgMul * (.9 + rnd() * .2));
     k.hp -= dmg; game.dealt += dmg; u.dealt = (u.dealt || 0) + dmg;
     if (k.state === 'charge' && k.beam && k.beam.kind === 'final') k.finalAcc += dmg;
     if (back) { game.backHits++; game.lastBack = game.t; k.backAcc += dmg; k.backBy.set(u, (k.backBy.get(u) || 0) + dmg); }
@@ -646,7 +713,7 @@ function startCharge(bm, msg) {
   for (const u of game.units) u.mkSlack = null;
   logMsg(msg);
   if (game.headless) return;
-  if (game.bk.normal === 1 && bm.kind === 'normal' && speed > 0) { setSpeedUI(0); game.autoPaused = true; hint('一時停止中：「帯の中を退避」で再開'); showBanner('一時停止中', '残り約2秒で押しても間に合う。早く逃げすぎると攻撃が止まって損。ギリギリでかわせば「見切り」', 5000); }
+  if (game.bk.normal === 1 && bm.kind === 'normal' && speed > 0) { setSpeedUI(0); game.autoPaused = true; hint('一時停止中：「帯の中を退避」で再開'); showBanner('一時停止中', '熱線の予兆（前ぶれ）です。赤いボタンで帯の中の部隊が逃げます。残り約2秒で押しても間に合い、早く逃げると攻撃が止まって損。ギリギリでかわすと「見切り」で加点', 6000); }
   else if (speed > 1) { game.resumeSpeed = speed; setSpeedUI(1); hint('予兆の間だけ等速にします'); }
   else hint(bm.kind === 'final' ? (game.sup.bomb ? '大熱線の溜め：全軍突撃＋航空爆撃で阻止しよう' : '大熱線の溜め：全軍で攻撃して阻止しよう') : bm.kind === 'sweep' ? '薙ぎ払い：横に逃げても当たる。ビル陰か遠くへ' : '予兆：帯の中の部隊を退避させよう');
 }
@@ -687,7 +754,7 @@ function kaijuAI(dt) {
     else {
       if (kind === 'final') k.finalT = K.finalCd; else k.beamT = nextBeamCd(rage);
       k.state = 'stagger'; k.stagT = K.stagger; logMsg('ザグルムが熱線の反動で硬直！ 今が攻め時');
-      if (!game.headless) hint('硬直中！ 突撃で攻め時');
+      if (!game.headless) hint('硬直中（怪獣が動けない）！ 突撃で攻め時');
     }
     return;
   }
@@ -990,6 +1057,7 @@ const selected = () => game.units.filter(u => !u.dead && isSel(u));
 const hint = t => { $('#hint').textContent = t; };
 function setGroupUI() {
   document.querySelectorAll('#grp .tb').forEach(b => b.classList.toggle('on', !selUnit && b.dataset.g === selGroup));
+  $('#gcyc').textContent = selUnit ? selUnit.name : GLABEL[selGroup];
   const us = game ? selected() : [], o = us.length && us.every(u => u.order === us[0].order) ? us[0].order : null;
   document.querySelectorAll('#ord .tb').forEach(b => b.classList.toggle('on', pendingMove ? b.dataset.o === 'move' : b.dataset.o === o));
   renderUnits();
@@ -1019,7 +1087,7 @@ function supportCall(kind, x, y) {
   game.sup[kind]--; game.supUsed.push(kind + '@' + Math.round(game.t));
   const k = game.k;
   if (kind === 'bomb') {
-    game.bombs.push({ at: game.t + K.bombDelay }); logMsg('航空爆撃を要請！ 1.5秒後に着弾');
+    game.bombs.push({ at: game.t + K.bombDelay }); logMsg(`航空爆撃を要請！ ${K.bombDelay}秒後に着弾`);
     if (!game.headless) { hint('爆撃が向かっている…着弾で硬直。突撃を合わせよう'); for (let n = 0; n < 3; n++) shot(V(k.x - 400 + n * 30, k.y - 300, 260), V(k.x, k.y, 90), 0xffffff, 0, K.bombDelay * 1000 / Math.max(1, speed)); }
   } else if (kind === 'smoke') {
     pendingSmoke = false;
@@ -1051,6 +1119,7 @@ function bombHit() {
   let msg = '爆撃命中！ ザグルムが硬直';
   if (k.state === 'charge' && k.beam) {
     if (k.beam.kind === 'final') { k.finalAcc += K.bombFinal; msg = `爆撃命中！ 大熱線の阻止 +${K.bombFinal}`; }
+    else if (!K.bombCancel) { msg = '爆撃命中！ だが雨雲で狙いがずれ、熱線の溜めは止まらない'; if (!game.headless) showBanner('溜めは止まらない！', '荒天：爆撃では熱線を中断できない', 1800); }
     else {
       const kind = k.beam.kind; k.beam = null; game.bombCancel = (game.bombCancel || 0) + 1; endTempOrders(); afterBeam();
       k.beamT = kind === 'quick' ? Math.max(k.beamT, game.gapNext) : nextBeamCd(game.phase >= 2);
@@ -1060,7 +1129,7 @@ function bombHit() {
   } else if (k.state === 'stagger') k.stagT = Math.max(k.stagT, K.bombStag);
   else if (k.state === 'walk') { k.state = 'stagger'; k.stagT = K.bombStag; }
   logMsg(msg);
-  if (!game.headless) { flash(); for (let n = 0; n < 6; n++) boom(V(k.x + (rnd() - .5) * 60, k.y + (rnd() - .5) * 60, 20 + rnd() * 60), 30, 0xffaa33); if (k.state === 'stagger') hint('硬直中！ 突撃で攻め時'); }
+  if (!game.headless) { flash(); for (let n = 0; n < 6; n++) boom(V(k.x + (rnd() - .5) * 60, k.y + (rnd() - .5) * 60, 20 + rnd() * 60), 30, 0xffaa33); if (k.state === 'stagger') hint('硬直中（怪獣が動けない）！ 突撃で攻め時'); }
 }
 function renderSup() {
   if (!game) return;
@@ -1087,7 +1156,11 @@ function order(o, us = selected(), label = who()) {
   });
   setGroupUI(); hint(`${label}に「${ORDERS[o]}」を指示`); logMsg(`${label}：${ORDERS[o]}`);
 }
-$('#ord').addEventListener('click', e => { const b = e.target.closest('button'); if (b && game) order(b.dataset.o); });
+$('#ord').addEventListener('click', e => { const b = e.target.closest('button'); if (b && game && b.dataset.o) order(b.dataset.o); });
+// スマホ：部隊の切り替えボタン（全部隊→戦車→ミサイル→航空）と「その他」（地点へ・退避）
+const GCYC = ['all', 'tank', 'missile', 'jet'];
+$('#gcyc').addEventListener('click', () => { if (!game) return; selGroup = selUnit ? 'all' : GCYC[(GCYC.indexOf(selGroup) + 1) % 4]; selUnit = null; pendingMove = false; setGroupUI(); hint(`${GLABEL[selGroup]}を選択中（もう一度タップで切り替え）`); });
+$('#ordMore').addEventListener('click', () => { const on = $('#ord').classList.toggle('more'); $('#ordMore').classList.toggle('on', on); });
 const GLABEL = { all: '全部隊', tank: '戦車隊', missile: 'ミサイル隊', jet: '航空隊' };
 const who = () => selUnit ? selUnit.name : GLABEL[selGroup];
 function issueMove(x, y, us = selected(), label = who()) {
@@ -1120,6 +1193,7 @@ function uiTick() {
   $('#kTurn').style.width = (run ? Math.min(100, k.backAcc / K.turnAt * 100) : 0) + '%';
   $('#kTurnTxt').textContent = run ? `${Math.round(Math.min(k.backAcc, K.turnAt))} / ${K.turnAt}` : '';
   $('#dmg').textContent = Math.round(deadArea / totalArea * 100) + '%';
+  $('#pchip').classList.toggle('on', run && speed === 0 && $('#brief').hidden);
   renderSup();
   game.units.forEach((u, n) => {
     const bar = tags[n]?.el.querySelector('i'); if (bar) bar.style.width = Math.max(0, u.hp / TYPES[u.type].hp * 100) + '%';
@@ -1139,6 +1213,7 @@ function bannerAction() {
 }
 $('#dodgeBtn').addEventListener('click', e => { e.stopPropagation(); bannerAction(); });
 $('#dodgeBtn2').addEventListener('click', bannerAction);
+$('#resume').addEventListener('click', () => { if (!game || game.state !== 'run') return; game.autoPaused = false; setSpeedUI(1); });
 $('#follow').onclick = () => { follow = !follow; $('#follow').classList.toggle('on', follow); };
 
 /* ===== 終了 ===== */
@@ -1151,12 +1226,22 @@ function score() {
 }
 const RANKS = 'CBAS', RANK_MIN = { S: 82, A: 55, B: 35, C: -1e9 };
 function loadBest() { try { return JSON.parse(localStorage.getItem('kaiju-best') || '{}'); } catch { return {}; } }
-function saveBest(rank, t) {
-  const all = loadBest(), b = all[stage.name] || {}, msgs = [];
-  if (!b.rank || RANKS.indexOf(rank) > RANKS.indexOf(b.rank)) { if (b.rank) msgs.push('ランク更新！'); b.rank = rank; }
-  if (!b.time || t < b.time) { if (b.time) msgs.push('最速タイム更新！'); b.time = t; }
-  all[stage.name] = b; try { localStorage.setItem('kaiju-best', JSON.stringify(all)); } catch {}
-  return `自己ベスト（${stage.name}）：ランク ${b.rank}・最速 ${clock(b.time)}　${msgs.join(' ')}`;
+// 自己ベストは駅ごとと、駅×条件ごとの両方を保存する
+function saveBest(rank, t, sc) {
+  const all = loadBest(), out = [];
+  for (const [key, label] of [[stage.name, stage.name], [stage.name + '|' + game.cond.id, `${stage.name}・${game.cond.name}`]]) {
+    const b = all[key] || {}, msgs = [];
+    if (!b.rank || RANKS.indexOf(rank) > RANKS.indexOf(b.rank)) { if (b.rank) msgs.push('ランク更新！'); b.rank = rank; }
+    if (!b.time || t < b.time) { if (b.time) msgs.push('最速タイム更新！'); b.time = t; }
+    if (b.score == null || sc > b.score) { if (b.score != null) msgs.push('最高得点更新！'); b.score = sc; }
+    all[key] = b; out.push(`自己ベスト（${label}）：ランク ${b.rank}・最高 ${b.score}点・最速 ${clock(b.time)}　${msgs.join(' ')}`);
+  }
+  try { localStorage.setItem('kaiju-best', JSON.stringify(all)); } catch {}
+  return out.join('\n');
+}
+function bestLine() {
+  const b = loadBest()[stage.name + '|' + game.cond.id];
+  return b ? `この条件（${stage.name}・${game.cond.name}）の自己ベスト：ランク ${b.rank}・${b.score != null ? b.score + '点' : ''}` : `${stage.name}でこの条件は初挑戦`;
 }
 async function endGame(win, why) {
   if (game.state !== 'run') return;
@@ -1176,7 +1261,7 @@ ${beamLine()}
 <b>今回の条件</b> ${esc(game.cond.name)}（${esc(game.cond.desc)}）
 <b>得点</b> ${Math.round(sc.s)}（減点：${pen}${sc.bonus ? `／加点：見切り${game.mikiri}回 +${sc.bonus}` : ''}）
 <b>支援要請</b> ${supLine()}
-${next}`, saveBest(sc.rank, sc.t));
+${next}`, saveBest(sc.rank, sc.t, Math.round(sc.s)));
   } else showResult('作戦失敗', '—', `${esc(why)}。
 <b>怪獣の残り体力</b> ${Math.max(0, Math.round(game.k.hp))}　<b>都市被害</b> ${sc.dmg}%
 ${beamLine()}
@@ -1191,7 +1276,7 @@ const beamLine = () => {
 <b>背後からの命中</b> ${game.backHits}発`;
 };
 function showResult(t, r, html, best) { $('#rTitle').textContent = t; $('#rRank').textContent = r; $('#rText').innerHTML = html; $('#rBest').textContent = best; $('#result').hidden = false; }
-$('#again').onclick = () => { $('#result').hidden = true; $('#title').hidden = false; game = null; };
+$('#again').onclick = () => { $('#result').hidden = true; $('#brief').hidden = true; $('#title').hidden = false; game = null; };
 
 /* ===== 起動 ===== */
 $('#stages').innerHTML = STAGES.map((s, n) => `<button data-n="${n}" class="${n ? '' : 'on'}">${esc(s.name)}</button>`).join('');
@@ -1204,13 +1289,36 @@ map.on('load', () => {
   for (const l of map.getStyle().layers) if (l.type === 'fill-extrusion' || l.id === 'building') map.setLayoutProperty(l.id, 'visibility', 'none');
   setOrigin(stage.c); map.addLayer(gameLayer); ready = true;
 });
+/* ===== 作戦ブリーフィング（停止状態で条件を読む。HUDの条件タグで再表示） ===== */
+function openBrief(again) {
+  if (!game || game.state !== 'run') return;
+  const c = game.cond;
+  game.briefPrev = again ? (speed || 0) : 1; setSpeedUI(0);
+  $('#bKick').textContent = again ? '一時停止中。読み終えたら「再開」' : `防衛目標：${stage.name}　時間は止まっています。条件を読んで、支援の使い方を決めてから始めよう`;
+  $('#bIcon').textContent = c.icon; $('#bName').textContent = '今回の条件：' + c.name; $('#bDesc').innerHTML = c.plain();
+  $('#bSup').innerHTML = Object.keys(SUPPLY).map(kd => { const i = supInfo(kd); return `<div><b>${SUP_NAME[kd]}×${again ? game.sup[kd] : SUPPLY[kd]}</b>${i.chg ? '<span class="chg">条件で変化</span>' : ''} … ${esc(i.t)}</div>`; }).join('');
+  $('#bBest').textContent = again ? '' : bestLine();
+  $('#briefGo').textContent = again ? '再開' : '作戦開始';
+  $('#banner').classList.remove('on');
+  $('#brief').hidden = false;
+}
+function closeBrief() {
+  if ($('#brief').hidden) return;
+  $('#brief').hidden = true;
+  if (!game || game.state !== 'run') return;
+  const first = !game.briefed; game.briefed = true;
+  setSpeedUI(game.briefPrev ?? 1);
+  if (first) showBanner('作戦開始！', '条件：' + game.cond.name + '（紫のタグをタップで読み返せる）', 2600);
+}
+$('#briefGo').addEventListener('click', closeBrief);
+$('#kCond').addEventListener('click', e => { e.stopPropagation(); openBrief(true); });
 async function start() {
   if (!ready) { $('#loadMsg').textContent = '地図を読み込み中です…'; return false; }
   $('#start').disabled = true; $('#loadMsg').textContent = '街のデータを読み込み中…';
   game = null; setOrigin(stage.c);
   map.jumpTo({ center: stage.c, zoom: 14.6, pitch: 0, bearing: 0 });
   if (!MOCK) { await new Promise(r => map.once('idle', r)); await sleep(300); }
-  newGame(); resizeTac();
+  newGame(); resizeTac(); openBrief(false);
   $('#title').hidden = true; $('#start').disabled = false; $('#loadMsg').textContent = '';
   return true;
 }
