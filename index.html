@@ -38,7 +38,11 @@ input[type=range]{flex:1;accent-color:var(--acc)}
 .attr{max-height:240px;overflow:auto;margin-top:4px}
 .attr table{border-collapse:collapse;font-size:12px}
 .attr td{border-bottom:1px solid #e3e3e3;padding:2px 6px 2px 0;vertical-align:top}
-.attr td:first-child{color:#5b636c;white-space:nowrap}
+.attr td:first-child{color:#5b636c;white-space:nowrap;width:1%}
+.attr td:last-child{overflow-wrap:anywhere}
+.attr table{width:100%}
+.attr summary{cursor:pointer;font-size:12px;margin:6px 0 2px;color:#2a6fdb}
+.maplibregl-popup-content{min-width:220px}
 .hud{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:rgba(20,22,25,.82);color:#fff;font-size:13px;padding:6px 12px;border-radius:20px;z-index:2;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
 .maplibregl-popup-content{font:13px/1.5 system-ui,sans-serif;color:#1a1d21}
 .maplibregl-popup-content b{font-size:16px}
@@ -505,27 +509,49 @@ function featureProps(tile, idx) {
   }
   return Object.keys(out).length ? out : null;
 }
-const PRIORITY = ['名称', 'name', '建物ID', 'gml_id', '用途', 'usage', '計測高さ', 'measuredHeight', '地上階数', 'storeysAboveGround', '建築年', 'yearOfConstruction', '構造種別', '延床面積'];
+const LABELS = [
+  ['名称', ['gml:name', 'name', '名称']],
+  ['用途', ['bldg:usage', '用途']],
+  ['住所', ['bldg:address', '住所']],
+  ['計測高さ', ['bldg:measuredHeight', '計測高さ'], ' m'],
+  ['地上階数', ['bldg:storeysAboveGround', '地上階数'], ' 階'],
+  ['地下階数', ['bldg:storeysBelowGround', '地下階数'], ' 階'],
+  ['建築年', ['bldg:yearOfConstruction', '建築年'], ' 年'],
+  ['構造', ['bldg:class', 'buildingStructureType', '構造種別']],
+  ['耐火構造', ['fireproofStructureType']],
+  ['延床面積', ['totalFloorArea', '延床面積'], ' ㎡'],
+  ['用途地域', ['districtsAndZonesType']],
+  ['土地利用', ['landUseType']],
+  ['地区計画', ['地区計画']],
+  ['調査年', ['surveyYear'], ' 年'],
+  ['詳細度', ['uro:lodType']],
+];
+const HIDE = /^(attributes|meshcode|feature_type|city_code|_)/;
 function showPlateauAttr(e) {
   if (!overlay || !plCur) return false;
   let info;
   try { info = overlay.pickObject({ x: e.point.x, y: e.point.y, radius: 2 }); } catch (err) { return false; }
   if (!info || !String(info.layer?.id).startsWith('plateau')) return false;
   const props = featureProps(info.object, info.index);
-  let rows = '';
+  const fmt = v => typeof v === 'object' ? JSON.stringify(v) : String(v);
+  let main = '', rest = '';
   if (props) {
-    const keys = Object.keys(props).sort((a, b) => {
-      const ia = PRIORITY.findIndex(p => a.includes(p)), ib = PRIORITY.findIndex(p => b.includes(p));
-      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
-    }).slice(0, 40);
-    rows = keys.map(k => {
-      let v = props[k]; if (typeof v === 'object') v = JSON.stringify(v);
-      return `<tr><td>${esc(k)}</td><td>${esc(String(v).slice(0, 120))}</td></tr>`;
-    }).join('');
+    const used = new Set();
+    for (const [label, keys, unit = ''] of LABELS) {
+      const k = Object.keys(props).find(k => keys.some(s => k === s || k.endsWith(s)));
+      if (!k || used.has(k)) continue;
+      used.add(k);
+      const v = fmt(props[k]); if (!v || v === '-9999') continue;
+      main += `<tr><td>${esc(label)}</td><td>${esc(v.slice(0, 120))}${esc(unit)}</td></tr>`;
+    }
+    rest = Object.keys(props).filter(k => !used.has(k) && !HIDE.test(k)).slice(0, 60)
+      .map(k => `<tr><td>${esc(k.replace(/^.*?:/, '').replace(/^.*_uro:/, ''))}</td><td>${esc(fmt(props[k]).slice(0, 120))}</td></tr>`).join('');
   }
   popup?.remove();
-  popup = new maplibregl.Popup({ maxWidth: '320px' }).setLngLat(e.lngLat)
-    .setHTML(`<b>PLATEAU 建物</b><div class="attr">${rows ? `<table>${rows}</table>` : 'このモデルには属性情報が含まれていません'}</div><small>出典：国土交通省 Project PLATEAU</small>`)
+  popup = new maplibregl.Popup({ maxWidth: 'min(340px, 90vw)' }).setLngLat(e.lngLat)
+    .setHTML(`<b>PLATEAU 建物</b><div class="attr">${props
+      ? `<table>${main}</table>${rest ? `<details><summary>すべての属性</summary><table>${rest}</table></details>` : ''}`
+      : 'このモデルには属性情報が含まれていません'}</div><small>出典：国土交通省 Project PLATEAU</small>`)
     .addTo(map);
   return true;
 }
