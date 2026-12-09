@@ -324,13 +324,28 @@ function gridGeo() {
   }
   return { type: 'FeatureCollection', features: feats };
 }
+const hl = new THREE.Group(); hl.renderOrder = 10;
+const HL_COL = { move: 0x3aa0ff, atk: 0xff3b30, beam: 0xff2d55, goal: 0xffc533 };
+const tileGeo = new THREE.PlaneGeometry(S - 8, S - 8).rotateX(-Math.PI / 2);
+const tileMat = {};
+for (const k in HL_COL) tileMat[k] = new THREE.MeshBasicMaterial({ color: HL_COL[k], transparent: true, opacity: k === 'move' ? .32 : .42, depthTest: false, depthWrite: false });
+function drawHighlights(g) {
+  if (!hl.parent) world.add(hl);
+  hl.clear();
+  g.features.forEach((f, n) => {
+    const t = f.properties.t; if (t === 'none') return;
+    const i = Math.floor(n / N), j = n % N;
+    const m = new THREE.Mesh(tileGeo, tileMat[t]); m.position.copy(toV(i, j, 2)); m.renderOrder = 10; hl.add(m);
+  });
+}
 function drawGrid() {
   const g = gridGeo();
+  drawHighlights(g);
   if (map.getSource('grid')) { map.getSource('grid').setData(g); return; }
   map.addSource('grid', { type: 'geojson', data: g });
   map.addLayer({ id: 'grid-fill', type: 'fill', source: 'grid', paint: {
     'fill-color': ['match', ['get', 't'], 'move', '#3aa0ff', 'atk', '#ff3b30', 'beam', '#ff2d55', 'goal', '#ffc533', '#000'],
-    'fill-opacity': ['match', ['get', 't'], 'move', .38, 'atk', .5, 'beam', .45, 'goal', .55, 0] } }, 'bld');
+    'fill-opacity': 0 } }, 'bld');
   map.addLayer({ id: 'grid-line', type: 'line', source: 'grid', paint: { 'line-color': '#1b2430', 'line-opacity': .45, 'line-width': 1 } }, 'bld');
 }
 
