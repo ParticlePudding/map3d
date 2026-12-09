@@ -1,0 +1,26 @@
+# map3d — 3D地図ビューア
+
+ブラウザで動く3D地図ビューアです。地形・建物を立体表示し、地名検索やクリックでの標高表示ができます。
+
+**公開ページ:** https://particlepudding.github.io/map3d/
+
+## 機能
+- 地形の3D表示（強調倍率を調整可）と陰影
+- 建物の3D表示（OpenFreeMap）
+- ベース地図の切替：標準／地理院地図／航空写真／淡色
+- 地名・住所検索（国土地理院 住所検索API）
+- クリックで標高表示（国土地理院 標高API）
+- 周回カメラ、地球儀表示、名所ジャンプ、現在地、全画面
+- 表示位置をURLに保存（リンクで視点を共有）
+
+## ローカルで動かす
+```
+python -m http.server 8000
+```
+で起動し、`http://localhost:8000` を開きます。
+
+## 使用データ・ライブラリ
+- [MapLibre GL JS](https://maplibre.org/)
+- [OpenFreeMap](https://openfreemap.org/)（© OpenStreetMap contributors）
+- [国土地理院タイル・API](https://maps.gsi.go.jp/development/ichiran.html)
+- [Mapzen / AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)

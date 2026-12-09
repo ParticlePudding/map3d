@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D地図ビューア</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
+<style>
+:root{--bg:#fff;--ink:#1a1d21;--sub:#5b636c;--line:#dde1e5;--acc:#e4002b;--chip:#f1f3f5}
+@media(prefers-color-scheme:dark){:root{--bg:#16181b;--ink:#eef0f2;--sub:#9aa3ac;--line:#2c3035;--chip:#23272b}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font:15px/1.5 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;color:var(--ink)}
+#map{position:fixed;inset:0}
+.panel{position:fixed;top:12px;left:12px;width:320px;max-height:calc(100% - 24px);overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.18);z-index:2}
+.head{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.head h1{font-size:17px;margin:0;flex:1}
+.body{padding:12px 14px;display:grid;gap:14px}
+.panel.min .body{display:none}.panel.min .head{border:0}
+label.t{font-size:12px;color:var(--sub);display:block;margin-bottom:4px}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.seg button,.btn{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:9px;padding:8px 11px;min-height:40px;cursor:pointer}
+.seg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.icon{min-width:40px;padding:6px}
+.row{display:flex;align-items:center;gap:10px}
+input[type=range]{flex:1;accent-color:var(--acc)}
+.search{display:flex;gap:6px}
+.search input{flex:1;font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);min-width:0}
+.results{display:grid;gap:2px;max-height:180px;overflow:auto}
+.results button{text-align:left;font:inherit;font-size:14px;background:none;border:0;border-bottom:1px solid var(--line);padding:8px 4px;color:var(--ink);cursor:pointer}
+.results .none{font-size:13px;color:var(--sub);padding:4px}
+.sw{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}
+.sw input{width:20px;height:20px;accent-color:var(--acc)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}
+.hud{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:rgba(20,22,25,.82);color:#fff;font-size:13px;padding:6px 12px;border-radius:20px;z-index:2;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
+.maplibregl-popup-content{font:13px/1.5 system-ui,sans-serif;color:#1a1d21}
+.maplibregl-popup-content b{font-size:16px}
+@media(max-width:600px){.panel{top:auto;bottom:0;left:0;right:0;width:auto;max-height:55%;border-radius:14px 14px 0 0}.hud{top:12px;bottom:auto}}
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div class="panel" id="panel">
+  <div class="head">
+    <h1>3D地図ビューア</h1>
+    <button class="btn icon" id="minBtn" aria-label="パネルを折りたたむ">▾</button>
+  </div>
+  <div class="body">
+    <div>
+      <label class="t" for="q">地名・住所で検索</label>
+      <form class="search" id="sform">
+        <input id="q" type="search" placeholder="例：富士山、東京駅、札幌市中央区" autocomplete="off">
+        <button class="btn" type="submit">検索</button>
+      </form>
+      <div class="results" id="results"></div>
+    </div>
+
+    <div>
+      <label class="t">ベース地図</label>
+      <div class="seg" id="baseSeg">
+        <button data-v="vector" class="on">標準</button>
+        <button data-v="gsi">地理院地図</button>
+        <button data-v="photo">航空写真</button>
+        <button data-v="pale">淡色</button>
+      </div>
+    </div>
+
+    <div>
+      <label class="t" for="exag">地形の強調　<span id="exagV">1.5</span> 倍</label>
+      <div class="row"><input id="exag" type="range" min="0" max="4" step="0.1" value="1.5"></div>
+    </div>
+
+    <div>
+      <label class="t">視点</label>
+      <div class="row">
+        <input id="pitch" type="range" min="0" max="85" step="1" value="60" aria-label="傾き">
+        <span id="pitchV" style="width:3em;text-align:right">60°</span>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <label class="sw"><input type="checkbox" id="tTerrain" checked>地形 3D</label>
+      <label class="sw"><input type="checkbox" id="tBld" checked>建物 3D</label>
+      <label class="sw"><input type="checkbox" id="tShade" checked>陰影</label>
+      <label class="sw"><input type="checkbox" id="tGlobe">地球儀</label>
+    </div>
+
+    <div class="row" style="flex-wrap:wrap;gap:6px">
+      <button class="btn" id="orbit">⟳ 周回</button>
+      <button class="btn" id="north">北を上に</button>
+      <button class="btn" id="flat">真上から</button>
+    </div>
+
+    <div>
+      <label class="t">名所へジャンプ</label>
+      <div class="seg" id="spots"></div>
+    </div>
+    <div style="font-size:12px;color:var(--sub)">地図をクリックすると標高（国土地理院）を表示。右ドラッグ／2本指で回転・傾き。</div>
+  </div>
+</div>
+
+<div class="hud" id="hud">読み込み中…</div>
+
+<script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<script>
+window.addEventListener('error', e => {
+  const m = e.error?.message || e.message || '不明なエラー';
+  const el = document.getElementById('hud'); if (el) el.textContent = 'エラー: ' + m;
+});
+if (!window.maplibregl) document.getElementById('hud').textContent = '地図ライブラリを読み込めませんでした（unpkg.com への通信を確認）';
+else (async () => {
+const $ = s => document.querySelector(s);
+const GSI = 'Tiles: <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">国土地理院</a>';
+const DEM = 'Terrain: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank">Mapzen / AWS Terrain Tiles</a>';
+
+const SPOTS = [
+  ['富士山', [138.7274, 35.3606], 11.6, 70, -20],
+  ['東京駅', [139.7671, 35.6812], 15.8, 62, 30],
+  ['新宿', [139.6950, 35.6895], 15.6, 65, -40],
+  ['京都・清水寺', [135.7850, 34.9949], 15.4, 60, 60],
+  ['大阪・梅田', [135.4983, 34.7025], 15.5, 62, 0],
+  ['北アルプス', [137.6480, 36.2890], 12, 72, 200],
+  ['桜島', [130.6570, 31.5850], 11.8, 65, 30],
+  ['黒部ダム', [137.6617, 36.5664], 13.8, 70, 160],
+];
+
+// サンドボックス内（プレビュー等）では history.replaceState が使えないことがある
+function canUseHash() {
+  try { history.replaceState(history.state, '', location.href); return true; } catch (e) { return false; }
+}
+// ベクタースタイルが取れなければ地理院タイルだけの簡易スタイルにする
+const FALLBACK = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e8eef2' } }] };
+let style = FALLBACK, vectorOK = false;
+try {
+  const r = await fetch('https://tiles.openfreemap.org/styles/liberty');
+  if (!r.ok) throw new Error(r.status);
+  style = await r.json(); vectorOK = true;
+} catch (e) {
+  console.warn('OpenFreeMap style unavailable, using GSI fallback', e);
+}
+
+const map = new maplibregl.Map({
+  container: 'map', style,
+  center: SPOTS[0][1], zoom: 11.6, pitch: 70, bearing: -20,
+  maxPitch: 85, hash: canUseHash(), attributionControl: { compact: true }
+});
+map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true } }), 'top-right');
+map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
+map.addControl(new maplibregl.FullscreenControl(), 'top-right');
+
+const RASTERS = {
+  gsi:   'https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png',
+  photo: 'https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg',
+  pale:  'https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',
+};
+const MAXZ = { gsi: 18, photo: 18, pale: 18 };
+let base = 'vector', terrainOn = true;
+
+function setup() {
+  const layers = map.getStyle().layers;
+  const firstSymbol = layers.find(l => l.type === 'symbol')?.id;
+  const bldId = layers.find(l => l.type === 'fill-extrusion')?.id;
+  const before = layers.find(l => l.id === 'building')?.id || bldId || firstSymbol;
+
+  for (const [k, url] of Object.entries(RASTERS)) {
+    map.addSource('r-' + k, { type: 'raster', tiles: [url], tileSize: 256, maxzoom: MAXZ[k], attribution: GSI });
+    map.addLayer({ id: 'r-' + k, type: 'raster', source: 'r-' + k, layout: { visibility: 'none' } }, before);
+  }
+
+  const demTiles = ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'];
+  map.addSource('dem', { type: 'raster-dem', tiles: demTiles, encoding: 'terrarium', tileSize: 256, maxzoom: 15, attribution: DEM });
+  map.addSource('dem-shade', { type: 'raster-dem', tiles: demTiles, encoding: 'terrarium', tileSize: 256, maxzoom: 15 });
+  map.addLayer({ id: 'hillshade', type: 'hillshade', source: 'dem-shade',
+    paint: { 'hillshade-exaggeration': 0.45, 'hillshade-shadow-color': '#3b4252' } }, before);
+
+  if (bldId) {
+    map.setLayerZoomRange(bldId, 13, 24);
+    map.setPaintProperty(bldId, 'fill-extrusion-opacity', 0.85);
+  }
+  map.__bld = bldId;
+
+  applyTerrain();
+  try {
+    map.setSky({ 'sky-color': '#7fb4e8', 'horizon-color': '#dceaf7', 'fog-color': '#ffffff',
+      'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.4, 'atmosphere-blend': 0.8 });
+  } catch (e) {}
+  $('#hud').textContent = '準備完了 — 地図をクリックで標高';
+}
+
+function applyTerrain() {
+  const ex = +$('#exag').value;
+  map.setTerrain(terrainOn && ex > 0 ? { source: 'dem', exaggeration: ex } : null);
+}
+
+function setBase(v) {
+  base = v;
+  for (const k of Object.keys(RASTERS)) map.setLayoutProperty('r-' + k, 'visibility', k === v ? 'visible' : 'none');
+  document.querySelectorAll('#baseSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+}
+
+map.on('load', () => {
+  try { setup(); } catch (e) { $('#hud').textContent = 'エラー: ' + e.message; console.error(e); }
+  if (!vectorOK) {
+    setBase('gsi');
+    $('#baseSeg [data-v=vector]').disabled = true;
+    $('#hud').textContent = '標準地図を読めないため地理院地図で表示中';
+  }
+});
+map.on('error', e => { if (e?.error?.status) console.warn(e.error); });
+
+/* ---- UI ---- */
+$('#baseSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setBase(b.dataset.v); });
+$('#exag').addEventListener('input', e => { $('#exagV').textContent = (+e.target.value).toFixed(1); applyTerrain(); });
+$('#tTerrain').addEventListener('change', e => { terrainOn = e.target.checked; applyTerrain(); });
+$('#tShade').addEventListener('change', e => map.setLayoutProperty('hillshade', 'visibility', e.target.checked ? 'visible' : 'none'));
+$('#tBld').addEventListener('change', e => { if (map.__bld) map.setLayoutProperty(map.__bld, 'visibility', e.target.checked ? 'visible' : 'none'); });
+$('#tGlobe').addEventListener('change', e => {
+  try { map.setProjection({ type: e.target.checked ? 'globe' : 'mercator' }); } catch (err) { console.warn(err); }
+  if (e.target.checked) map.easeTo({ zoom: Math.min(map.getZoom(), 3), pitch: 0, duration: 1500 });
+});
+
+const pitchEl = $('#pitch');
+pitchEl.addEventListener('input', () => map.setPitch(+pitchEl.value));
+map.on('pitch', () => { const p = Math.round(map.getPitch()); pitchEl.value = p; $('#pitchV').textContent = p + '°'; });
+
+$('#north').onclick = () => map.easeTo({ bearing: 0, duration: 800 });
+$('#flat').onclick = () => map.easeTo({ pitch: 0, bearing: 0, duration: 800 });
+
+let orbiting = false, last = 0;
+function spin(t) {
+  if (!orbiting) return;
+  if (last) map.setBearing(map.getBearing() + (t - last) * 0.006);
+  last = t; requestAnimationFrame(spin);
+}
+function stopOrbit() { orbiting = false; last = 0; $('#orbit').classList.remove('on'); $('#orbit').textContent = '⟳ 周回'; }
+$('#orbit').onclick = () => {
+  if (orbiting) return stopOrbit();
+  orbiting = true; $('#orbit').textContent = '■ 停止'; requestAnimationFrame(spin);
+};
+['mousedown', 'touchstart', 'wheel'].forEach(ev => map.getCanvas().addEventListener(ev, stopOrbit, { passive: true }));
+
+$('#spots').innerHTML = SPOTS.map((s, i) => `<button data-i="${i}">${s[0]}</button>`).join('');
+$('#spots').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const [, c, z, p, br] = SPOTS[b.dataset.i];
+  stopOrbit(); map.flyTo({ center: c, zoom: z, pitch: p, bearing: br, duration: 3500, essential: true });
+});
+
+$('#minBtn').onclick = () => {
+  const p = $('#panel'); p.classList.toggle('min');
+  $('#minBtn').textContent = p.classList.contains('min') ? '▸' : '▾';
+};
+
+/* ---- 検索（国土地理院 住所検索API） ---- */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let hits = [];
+$('#sform').addEventListener('submit', async e => {
+  e.preventDefault();
+  const q = $('#q').value.trim(); if (!q) return;
+  const box = $('#results');
+  box.innerHTML = '<div class="none">検索中…</div>';
+  try {
+    const r = await fetch('https://msearch.gsi.go.jp/address-search/AddressSearch?q=' + encodeURIComponent(q));
+    hits = (await r.json()).slice(0, 30);
+    box.innerHTML = hits.length
+      ? hits.map((h, i) => `<button data-i="${i}">${esc(h.properties.title)}</button>`).join('')
+      : '<div class="none">見つかりませんでした</div>';
+    if (hits.length === 1) go(0);
+  } catch (err) {
+    box.innerHTML = '<div class="none">検索に失敗しました（通信を確認してください）</div>';
+  }
+});
+let marker;
+function go(i) {
+  const h = hits[i]; if (!h) return;
+  const c = h.geometry.coordinates;
+  stopOrbit();
+  map.flyTo({ center: c, zoom: 15.5, pitch: 60, duration: 3000, essential: true });
+  marker?.remove();
+  marker = new maplibregl.Marker({ color: '#e4002b' }).setLngLat(c).addTo(map);
+}
+$('#results').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(+b.dataset.i); });
+
+/* ---- クリックで標高（国土地理院 標高API） ---- */
+let popup;
+map.on('click', async e => {
+  const { lng, lat } = e.lngLat;
+  popup?.remove();
+  popup = new maplibregl.Popup({ closeButton: true, maxWidth: '260px' })
+    .setLngLat(e.lngLat).setHTML('標高を取得中…').addTo(map);
+  let txt = '—';
+  try {
+    const r = await fetch(`https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php?lon=${lng}&lat=${lat}&outtype=JSON`);
+    const j = await r.json();
+    if (typeof j.elevation === 'number') txt = j.elevation.toFixed(1) + ' m';
+    else txt = '国外・海上のため取得不可';
+    popup.setHTML(`<b>${esc(txt)}</b><br>${lat.toFixed(5)}, ${lng.toFixed(5)}<br><small>出典：国土地理院 標高API</small>`);
+  } catch (err) {
+    popup.setHTML(`標高を取得できませんでした<br>${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+  }
+});
+
+/* ---- HUD ---- */
+map.on('move', () => {
+  const c = map.getCenter();
+  $('#hud').textContent = `${c.lat.toFixed(4)}, ${c.lng.toFixed(4)}　ズーム ${map.getZoom().toFixed(1)}　方位 ${Math.round((map.getBearing() + 360) % 360)}°`;
+});
+})().catch(e => { document.getElementById('hud').textContent = 'エラー: ' + e.message; console.error(e); });
+</script>
+</body>
+</html>
