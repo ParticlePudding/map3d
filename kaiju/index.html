@@ -88,7 +88,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div class="how">
       <b>遊び方</b>　部隊をタップ → 青いマスで移動、怪獣をタップで攻撃（各1回）。<br>
       <b>戦車</b>は高いビルが射線をさえぎる。<b>ミサイル車</b>は遠距離。<b>戦闘機</b>はビルを飛び越える。<br>
-      <b>怪獣の背後</b>から撃つとダメージ1.5倍。赤い帯は次の<b>熱線</b>の予告。高いビルの陰に隠れれば防げる。<br>
+      <b>怪獣の背後</b>から撃つとダメージ1.5倍。怪獣の隣にいると尻尾で攻撃される。赤い帯は次の<b>熱線</b>の予告。高いビルの陰に隠れれば防げる。<br>
       怪獣が<b>防衛目標</b>に着いたら敗北。
     </div>
     <button class="btn go" id="start" style="width:100%">出撃</button>
@@ -531,7 +531,7 @@ async function kaijuTurn() {
     beamPlan = null;
   } else {
     // 前進（激昂時は2マス）
-    const steps = k.hp < KAIJU_HP / 2 ? 2 : 1;
+    const steps = 2;
     for (let s = 0; s < steps; s++) {
       const dx = Math.sign(goal.i - k.i), dy = Math.sign(goal.j - k.j);
       let ni = k.i + dx, nj = k.j + dy;
@@ -555,7 +555,7 @@ async function kaijuTurn() {
       log('尻尾のなぎ払い！');
       const tail = k.obj.rotation.y;
       await anim(500, t => { k.obj.rotation.y = tail + Math.sin(t * Math.PI) * 1.2; });
-      for (const u of near) await hurt(u, 35);
+      for (const u of near) await hurt(u, k.hp < KAIJU_HP / 2 ? 55 : 35);
     }
   }
   if (units.every(u => u.dead)) return lose('全部隊が撃破された');
