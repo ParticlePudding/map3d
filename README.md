@@ -34,10 +34,7 @@ python -m http.server 8000
 ```
 で起動し、`http://localhost:8000` を開きます。
 
-## 使用データ・ライブラリ
-- [MapLibre GL JS](https://maplibre.org/)
-- [OpenFreeMap](https://openfreemap.org/)（© OpenStreetMap contributors）
-- [国土地理院タイル・API](https://maps.gsi.go.jp/development/ichiran.html)
-- [Mapzen / AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)
-- [Project PLATEAU（国土交通省）](https://www.mlit.go.jp/plateau/) 3D都市モデル（データカタログAPI経由の3D Tiles）
-- [deck.gl](https://deck.gl/) / [loaders.gl](https://loaders.gl/)
+## ライセンス
+このプロジェクトのコードとゲームの独自要素は [MIT ライセンス](LICENSE) です。
+使用しているライブラリ・地図データ・フォントの出典とライセンスは [CREDITS.md](CREDITS.md) にまとめています（MapLibre GL JS、three.js、deck.gl、loaders.gl、OpenFreeMap / OpenStreetMap、国土地理院、AWS Terrain Tiles、Project PLATEAU、Google Fonts）。
+

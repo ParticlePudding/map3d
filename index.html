@@ -128,6 +128,7 @@ input[type=range]{flex:1;accent-color:var(--acc)}
     </div>
     <a class="btn" href="kaiju/" style="display:block;text-align:center;text-decoration:none;line-height:40px;font-weight:700">怪獣迎撃作戦で遊ぶ</a>
     <div style="font-size:12px;color:var(--sub)">地図をクリックすると標高（国土地理院）を表示。右ドラッグ／2本指で回転・傾き。</div>
+    <div style="font-size:11px;color:var(--sub)">© 2026 ParticlePudding（MITライセンス）・<a href="https://github.com/ParticlePudding/map3d/blob/main/CREDITS.md" target="_blank" style="color:inherit">ライセンスとクレジット</a></div>
   </div>
 </div>
 
@@ -460,7 +461,13 @@ function plLayer() {
     onTileError: (t, msg) => console.warn('PLATEAU tile error', msg),
   });
 }
-function plRender() { overlay?.setProps({ layers: [plLayer()].filter(Boolean) }); }
+function plRender() {
+  overlay?.setProps({ layers: [plLayer()].filter(Boolean) });
+  // 表示中は地図右下の帰属表示に PLATEAU の出典を出す
+  const has = !!map.getSource('plateau-attr');
+  if (plCur && !has) map.addSource('plateau-attr', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: '3D都市モデル: <a href="https://www.mlit.go.jp/plateau/" target="_blank">国土交通省 Project PLATEAU</a>（CC BY 4.0）' });
+  if (!plCur && has) map.removeSource('plateau-attr');
+}
 
 $('#plShow').onclick = async () => {
   const d = ($('#plLod')._opts || []).find(o => o.id === $('#plLod').value);
