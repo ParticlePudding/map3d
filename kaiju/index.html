@@ -148,12 +148,18 @@ button{font:inherit;color:inherit;cursor:pointer}
 .rbox{text-align:left;font-size:13px;color:var(--sub);background:rgba(255,255,255,.05);border-radius:10px;padding:10px 14px;margin:0 0 12px;white-space:pre-line;line-height:1.7}
 .rbox b{color:var(--ink)}
 .rank{font-family:"Dela Gothic One",sans-serif;font-size:96px;line-height:1;color:var(--gold);margin:6px 0}
-.flash{position:fixed;inset:0;z-index:5;pointer-events:none;background:#bff;opacity:0;transition:opacity .5s}
+.flash{position:absolute;inset:0;z-index:2;pointer-events:none;background:#bff;opacity:0;transition:opacity .5s}
+.skipchip{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:5;display:none;background:rgba(18,20,24,.88);border:1px solid var(--line);border-radius:18px;padding:5px 16px;font-size:12px;font-weight:700;color:var(--sub);pointer-events:none}
+.skipchip.on{display:block;animation:skipb 1.6s ease-in-out infinite}
+@keyframes skipb{50%{color:var(--ink)}}
+.banner.top{top:16%}
+@media(max-width:900px){.banner.top{top:31%}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 #map{will-change:transform}
 #snd.off{opacity:.55;text-decoration:line-through}
 .brief .bnew{color:#7dffb0;font-size:12.5px;text-align:center;margin:-4px 0 8px;font-weight:700}
-.pop.crack{font-size:20px;color:#ffb36b}
+.pop.crack{font-size:20px;color:#ffc27a}
+.pop{-webkit-text-stroke:3px rgba(0,0,0,.85);paint-order:stroke fill;background:rgba(10,12,16,.55);border-radius:8px;padding:1px 8px}
 @media(min-width:901px){.rain{background:linear-gradient(rgba(16,24,38,.42),rgba(16,24,38,.3)),repeating-linear-gradient(105deg,rgba(210,225,255,0) 0 7px,rgba(220,232,255,.62) 7px 9px,rgba(210,225,255,0) 9px 21px);background-size:100% 100%,180px 180px}}
 </style>
 </head>
@@ -173,6 +179,8 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div class="warn" id="warn"><span id="warnT">熱線の予兆！</span><button id="dodgeBtn">帯の中を退避</button></div>
     <div class="banner" id="banner"><b id="bnT"></b><span id="bnS"></span></div>
     <div class="rain" id="rain"></div>
+    <div class="flash" id="flash"></div>
+    <div class="skipchip" id="skipchip">タップで結果へ</div>
     <div class="pchip" id="pchip"><span>一時停止中（指示は出せます）</span><button id="resume">再開</button></div>
   </div>
 
@@ -224,7 +232,6 @@ button{font:inherit;color:inherit;cursor:pointer}
   </aside>
 </div>
 
-<div class="flash" id="flash"></div>
 
 <div class="overlay" id="title">
   <div class="box">
@@ -377,6 +384,7 @@ const gameLayer = {
     vclock += dt * 1000 * tScale;
     for (let k = fx.length - 1; k >= 0; k--) if (!fx[k](vclock)) fx.splice(k, 1);
     if (game) { syncVisuals(now); directCam(now, dt); }
+    billboardSync();
     applyShake(now);
     const mm = new THREE.Matrix4().fromArray(args.defaultProjectionData.mainMatrix);
     const l = new THREE.Matrix4().makeTranslation(origin.x, origin.y, origin.z)
@@ -457,7 +465,14 @@ const yawOf = (dx, dy) => Math.atan2(dx, -dy);
 const G_SPH = new THREE.SphereGeometry(1, 12, 8), G_SPH_LO = new THREE.SphereGeometry(1, 8, 6), G_SHOT = new THREE.SphereGeometry(2.5, 8, 6);
 const G_RING = new THREE.RingGeometry(.82, 1, 40).rotateX(-Math.PI / 2), G_RAY = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0);
 const drop = m => { world.remove(m); m.material.dispose(); };
-const busy = () => fx.length > 140;   // 演出が多すぎるときは小さい爆発を間引く（スマホの描画負荷）
+const NARROW = () => ($('#map').clientWidth || 900) < 600;   // スマホ（3D画面が狭い）では演出の数を減らす
+const busy = () => fx.length > (NARROW() ? 80 : 140);   // 演出が多すぎるときは小さい爆発を間引く（スマホの描画負荷）
+// 煙は球ではなく、ぼかしたテクスチャの板（カメラの方を向く）。1個あたりの重ね描きの面積が小さく、見た目も柔らかい
+const SMOKE_TEX = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 31);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.45, 'rgba(255,255,255,.65)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const G_PLANE = new THREE.PlaneGeometry(2, 2), BB_Q = new THREE.Quaternion(), BB_E = new THREE.Euler(0, 0, 0, 'YXZ');
+function billboardSync() { BB_E.set(-(90 - map.getPitch()) * Math.PI / 180, -map.getBearing() * Math.PI / 180, 0, 'YXZ'); BB_Q.setFromEuler(BB_E); }
+function puff(col, op = .7) { const m = new THREE.Mesh(G_PLANE, new THREE.MeshBasicMaterial({ map: SMOKE_TEX, color: col, transparent: true, opacity: op, depthWrite: false })); m.quaternion.copy(BB_Q); return m; }
 function boom(pos, size = 20, color = 0xff7a1a) {
   if (size < 20 && busy()) return Promise.resolve();
   const m = new THREE.Mesh(G_SPH, new THREE.MeshBasicMaterial({ color, transparent: true }));
@@ -465,12 +480,13 @@ function boom(pos, size = 20, color = 0xff7a1a) {
   return anim(650, t => { m.scale.setScalar(size * (0.3 + t)); m.material.opacity = 1 - t; if (t >= 1) drop(m); });
 }
 function smoke(pos, n = 5, spread = 40, rise = 60, col = 0x777777, life = 1) {
+  if (NARROW()) n = Math.max(1, Math.round(n * .6));
   for (let k = 0; k < n; k++) {
-    const m = new THREE.Mesh(G_SPH_LO, new THREE.MeshStandardMaterial({ color: col, transparent: true, roughness: 1, depthWrite: false }));
+    const m = puff(col);
     const off = new THREE.Vector3((Math.random() - .5) * spread, Math.random() * 15, (Math.random() - .5) * spread);
     m.position.copy(pos).add(off); world.add(m);
     const s0 = 7 + Math.random() * 9, d = (1500 + Math.random() * 900) * life, y0 = m.position.y;
-    anim(d, t => { m.scale.setScalar(s0 * (1 + t * 1.5)); m.position.y = y0 + t * rise; m.material.opacity = .7 * (1 - t); if (t >= 1) drop(m); });
+    anim(d, t => { m.quaternion.copy(BB_Q); m.scale.setScalar(s0 * (1 + t * 1.3)); m.position.y = y0 + t * rise; m.material.opacity = .75 * (1 - t); if (t >= 1) drop(m); });
   }
 }
 function shot(from, to, color, arc = 0, dur = 450) {
@@ -492,10 +508,10 @@ function fireball(pos, size = 60) {
     anim(dur, t => { const e = 1 - Math.pow(1 - t, 3); m.scale.setScalar(s * (.25 + e)); m.position.y += d * .016; m.material.opacity = (1 - t) * (t < .15 ? 1 : .85); if (t >= 1) drop(m); });
   };
   add(0xffffff, size * .55, 0, new THREE.Vector3(), 260);
-  for (let n = 0; n < 8; n++) add(n % 3 ? 0xff8a1e : 0xffd23a, size * (.35 + Math.random() * .3), 20 + Math.random() * 30,
+  for (let n = 0, N = NARROW() ? 5 : 8; n < N; n++) add(n % 3 ? 0xff8a1e : 0xffd23a, size * (.35 + Math.random() * .3), 20 + Math.random() * 30,
     new THREE.Vector3((Math.random() - .5) * size, Math.random() * size * .5, (Math.random() - .5) * size), 700 + Math.random() * 500);
   ring(V(pos.x, -pos.z, 4), size * 2.4, 0xffc27a, 800);
-  smoke(pos, 5, size, 90, 0x3a3634, 1.3);
+  smoke(pos, 3, size, 90, 0x3a3634, 1.3);
 }
 // 放射状の光（大熱線の阻止）
 function rays(pos, color = 0xffd60a, n = 12, len = 160) {
@@ -589,6 +605,7 @@ const SFX = {
   lost: t => { noise(t, .35, .35, 1500, 150); tone('square', 160, 60, t, .3, .08); },
   collapse: t => { noise(t, 1.2, .35, 600, 80, .05); },
   win: t => { [392, 523, 659, 784].forEach((f, i) => tone('square', f, f, t + i * .14, i === 3 ? .9 : .16, .07)); [523, 659, 784].forEach(f => tone('triangle', f, f, t + .56, 1.1, .1)); },
+  roar: t => { tone('sawtooth', 110, 55, t, 1.6, .25, .2); tone('sawtooth', 165, 70, t + .05, 1.4, .12, .2); noise(t, 1.5, .25, 900, 150, .2); },
   lose: t => { [392, 330, 262, 196].forEach((f, i) => tone('triangle', f, f * .98, t + i * .22, .4, .14)); },
 };
 function sfx(name, arg) {
@@ -597,7 +614,8 @@ function sfx(name, arg) {
   if (SND.ac.state === 'suspended') SND.ac.resume();
   try { SFX[name](SND.ac.currentTime + .01, arg); } catch {}
 }
-function flash() { const f = $('#flash'); f.style.transition = 'none'; f.style.opacity = .6; requestAnimationFrame(() => { f.style.transition = 'opacity .6s'; f.style.opacity = 0; }); }
+// 閃光：3D画面の中だけ。強さは場面で分ける（熱線 .25／爆撃 .35／阻止・大熱線・撃破 .5）。reduced-motion では出さない
+function flash(a = .25) { if (RM.matches) return; const f = $('#flash'); f.style.transition = 'none'; f.style.opacity = a; requestAnimationFrame(() => { f.style.transition = 'opacity .6s'; f.style.opacity = 0; }); }
 const beamStrip = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
   new THREE.MeshBasicMaterial({ color: 0xff2d55, transparent: true, opacity: .4, depthTest: false, depthWrite: false }));
 beamStrip.visible = false; hlScene.add(beamStrip);
@@ -608,7 +626,7 @@ fanMesh.visible = false; hlScene.add(fanMesh);
 let bannerT = 0;
 function showBanner(t, sub = '', ms = 2200, cls = '') {
   if (!game || game.headless) return;
-  $('#banner').classList.toggle('low', cls === 'low');
+  $('#banner').classList.toggle('low', cls === 'low'); $('#banner').classList.toggle('top', cls === 'top');
   $('#bnT').textContent = t; $('#bnS').textContent = sub; $('#banner').classList.add('on');
   clearTimeout(bannerT); bannerT = setTimeout(() => $('#banner').classList.remove('on'), ms);
 }
@@ -704,11 +722,16 @@ function logMsg(t) {
 }
 const tags = [];
 function addTag(html, getPos, cls = '') { const el = document.createElement('div'); el.className = 'tag ' + cls; el.innerHTML = html; $('.view').appendChild(el); const t = { el, getPos }; tags.push(t); return t; }
+// HUD（上端のカード）の下端（3D画面の座標）
+let hudB = 0, hudBT = 0;
+function hudBottom() { const now = performance.now(); if (now - hudBT > 500) { hudBT = now; hudB = $('.hud').getBoundingClientRect().bottom - $('.view').getBoundingClientRect().top; } return hudB; }
 function placeTags() {
+  let floor = hudBottom() + 4;   // 文字のタグ（防衛目標・攻め時）はHUDの下に潜らせない。重なれば下へ並べる
   for (const t of tags) {
     const p = t.getPos(); if (!p) { t.el.style.display = 'none'; continue; }
-    const s = map.project(p.ll);
-    t.el.style.display = ''; t.el.style.left = s.x + 'px'; t.el.style.top = (s.y - p.up) + 'px';
+    const s = map.project(p.ll); let top = s.y - p.up;
+    if (t.label) { const h = t.el.offsetHeight || 22; if (top - h < floor) { top = floor + h; floor = top + 3; } }
+    t.el.style.display = ''; t.el.style.left = s.x + 'px'; t.el.style.top = top + 'px';
   }
 }
 
@@ -734,8 +757,8 @@ function newGame(firstTime) {
     world.add(u.obj); game.units.push(u);
     addTag(`<div class="bar"><i></i></div>`, () => u.dead ? null : { ll: xyToLngLat(u.x, u.y), up: T.fly ? 30 : 8 });
   });
-  addTag(`防衛目標：${esc(stage.name)}`, () => ({ ll: xyToLngLat(0, 0), up: 10 }), 'goal');
-  addTag('攻め時！ 突撃', () => game.state === 'run' && game.k.state === 'stagger' ? { ll: xyToLngLat(game.k.x, game.k.y), up: 150 } : null, 'chance');
+  addTag(`防衛目標：${esc(stage.name)}`, () => game.state === 'end' && game.win ? null : { ll: xyToLngLat(0, 0), up: 10 }, 'goal').label = true;
+  (addTag('攻め時！ 突撃', () => game.state === 'run' && game.k.state === 'stagger' ? { ll: xyToLngLat(game.k.x, game.k.y), up: 150 } : null, 'chance')).label = true;
   k.obj.rotation.order = 'YXZ'; k.vyaw = yawOf(k.fx, k.fy);
   selGroup = 'all'; selUnit = null; pendingMove = false; pendingSmoke = false;
   renderUnits(); setGroupUI(); renderSup();
@@ -882,8 +905,8 @@ function startCharge(bm, msg) {
   for (const u of game.units) u.mkSlack = null;
   logMsg(msg);
   if (game.headless) return;
-  if (bm.kind === 'final') sfx('final', bm.full / Math.max(1, speed)); else sfx('warn', bm.kind);
-  if (game.bk.normal === 1 && bm.kind === 'normal' && speed > 0) { if (speed > 1) game.resumeSpeed = speed; setSpeedUI(0); game.autoPaused = true; $('.side').classList.add('autop'); hint('一時停止中：赤いボタン「帯の中を退避」で再開'); showBanner('熱線の前ぶれ！', '赤いボタンで帯の中の部隊が逃げる。ギリギリまで待つと攻撃を続けられて得（見切り）', 7000, 'low'); }
+  if (bm.kind === 'final') sfx('final', bm.full); else sfx('warn', bm.kind);
+  if (game.bk.normal === 1 && bm.kind === 'normal' && speed > 0 && !endsSeen) { if (speed > 1) game.resumeSpeed = speed; setSpeedUI(0); game.autoPaused = true; $('.side').classList.add('autop'); hint('一時停止中：赤いボタン「帯の中を退避」で再開'); showBanner('熱線の前ぶれ！', '赤いボタンで帯の中の部隊が逃げる。ギリギリまで待つと攻撃を続けられて得（見切り）', 7000, 'low'); }
   else if (speed > 1) { game.resumeSpeed = speed; setSpeedUI(1); hint('予兆の間だけ等速にします'); }
   else hint(bm.kind === 'final' ? (game.sup.bomb ? '大熱線の溜め：全軍突撃＋航空爆撃で阻止しよう' : '大熱線の溜め：全軍で攻撃して阻止しよう') : bm.kind === 'sweep' ? '薙ぎ払い：横に逃げても当たる。ビル陰か遠くへ' : '予兆：帯の中の部隊を退避させよう');
 }
@@ -910,7 +933,7 @@ function kaijuAI(dt) {
     if (k.beam.kind === 'final' && k.finalAcc >= K.finalBreak) {
       k.beam = null; endTempOrders(); game.finalBlocked++; afterBeam(); k.finalT = K.finalCd;
       k.state = 'stagger'; k.stagBomb = false; k.stagT = K.finalStagger; logMsg('大熱線を阻止！ ザグルムが大きくよろめいた');
-      if (!game.headless) { showBanner('阻止成功！', '大硬直：突撃で一気に攻めろ'); hint('大硬直中！ 突撃で攻め時'); const c = V(k.x, k.y, 90); rays(c); ring(V(k.x, k.y, 4), 260, 0xffd60a, 900); boom(c, 45, 0xfff2a8); shake(8, 500); sfx('block'); flash(); }
+      if (!game.headless) { showBanner('阻止成功！', '大硬直：突撃で一気に攻めろ'); hint('大硬直中！ 突撃で攻め時'); const c = V(k.x, k.y, 90); rays(c); ring(V(k.x, k.y, 4), 260, 0xffd60a, 900); boom(c, 45, 0xfff2a8); shake(8, 500); sfx('block'); flash(.5); }
       return;
     }
     if (k.chargeT <= 0) fireBeam();
@@ -1008,8 +1031,8 @@ function escapeTime(u, bm) {
 function popText(u, txt, big) {
   if (game.headless) return;
   const el = document.createElement('div'); el.className = 'pop' + (big === 'crack' ? ' crack' : big ? ' big' : ''); el.textContent = txt;
-  const sp = map.project(xyToLngLat(u.x, u.y)); el.style.left = sp.x + 'px'; el.style.top = (sp.y - 30) + 'px';
-  $('.view').appendChild(el); requestAnimationFrame(() => { el.style.transform = 'translate(-50%,-260%)'; el.style.opacity = 0; });
+  const sp = map.project(xyToLngLat(u.x, u.y)); el.style.left = sp.x + 'px'; const isK = u === game.k; el.style.top = Math.max(hudBottom() + (isK ? 92 : 40), sp.y - (isK ? 150 : 30)) + 'px';
+  $('.view').appendChild(el); requestAnimationFrame(() => { el.style.transform = isK ? 'translate(-50%,-115%)' : 'translate(-50%,-160%)'; el.style.opacity = 0; });
   setTimeout(() => el.remove(), 1000);
 }
 function fireBeam() {
@@ -1042,7 +1065,7 @@ function fireBeam() {
     if (!mk && u.mkSlack != null && u.mkSlack <= K.mikiriSlack) { mk++; game.mikiri++; popText(u, '見切り！', true); }
   }
   for (const u of game.units) u.mkSlack = null;
-  if (mk) { logMsg('見切り！ ギリギリまで撃たせて熱線をかわした'); if (!game.headless) { sfx('mikiri'); const f = $('#flash'); f.classList.add('mk'); flash(); setTimeout(() => f.classList.remove('mk'), 700); } }
+  if (mk) { logMsg('見切り！ ギリギリまで撃たせて熱線をかわした'); if (!game.headless) { sfx('mikiri'); const f = $('#flash'); f.classList.add('mk'); flash(.35); setTimeout(() => f.classList.remove('mk'), 700); } }
   if (bm.kind === 'final') { game.finalFired++; k.hp = Math.min(K.hp, k.hp + K.hp * K.finalHeal); logMsg('大熱線が街を焼き払った…ザグルムが街のエネルギーを吸って回復した'); showBanner('大熱線を許した…', 'ザグルムが体力を回復'); }
   for (const r of rays) {
     for (let s = 30; s < r.len; s += 20) {
@@ -1055,8 +1078,8 @@ function fireBeam() {
   if (blockMsg) logMsg(rays.some(r => r.hit && r.hit.smoke) ? '煙幕が熱線をさえぎった！' : '高層ビルが熱線をさえぎった！');
   if (hitNow.length) logMsg(`熱線が${hitNow.length}部隊に直撃！`);
   if (game.headless) return;
-  flash();
   const fin = bm.kind === 'final';
+  flash(fin ? .5 : .25);
   shake(fin ? 11 : 4, fin ? 700 : 300); sfx('fire', bm.kind);
   boom(V(k.x, k.y, 130), fin ? 34 : 18, 0xffffff);
   if (fin) { const gd = Math.hypot(k.x, k.y) || 1; fireball(V(bm.x + bm.dx * gd, bm.y + bm.dy * gd, 20), 80); }
@@ -1321,7 +1344,7 @@ function bombHit() {
   } else if (k.state === 'stagger') { k.stagT = Math.max(k.stagT, K.bombStag); k.stagBomb = true; }
   else if (k.state === 'walk') { k.state = 'stagger'; k.stagBomb = true; k.stagT = K.bombStag; }
   logMsg(msg);
-  if (!game.headless) { flash(); for (let n = 0; n < 6; n++) boom(V(k.x + (rnd() - .5) * 60, k.y + (rnd() - .5) * 60, 20 + rnd() * 60), 30, 0xffaa33); fireball(V(k.x, k.y, 50), 70); shake(7, 450); sfx('bomb'); if (k.state === 'stagger') hint('硬直中（怪獣が動けない）！ 突撃で攻め時'); }
+  if (!game.headless) { flash(.35); for (let n = 0; n < 6; n++) boom(V(k.x + (rnd() - .5) * 60, k.y + (rnd() - .5) * 60, 20 + rnd() * 60), 30, 0xffaa33); fireball(V(k.x, k.y, 50), 70); shake(7, 450); sfx('bomb'); if (k.state === 'stagger') hint('硬直中（怪獣が動けない）！ 突撃で攻め時'); }
 }
 function renderSup() {
   if (!game) return;
@@ -1458,16 +1481,22 @@ async function endGame(win, why) {
   $('#warn').classList.remove('on'); $('.side').classList.remove('charging'); pendingSmoke = false; renderSup();
   hint(win ? 'ザグルム撃破！ 作戦成功' : '作戦失敗…');
   if (win) {
-    logMsg('ザグルム撃破！'); showBanner('ザグルム撃破！', '作戦成功', 3600);
-    const o = game.k.obj, kx = game.k.x, ky = game.k.y;
-    // 撃破：スロー＋閃光 → 倒れる → 着地で土煙とビル倒壊の余韻（すべて見た目だけ）
+    logMsg('ザグルム撃破！');
+    $('#banner').classList.remove('on');
+    const o = game.k.obj, kx = game.k.x, ky = game.k.y, g0 = game;
+    // 撃破：スロー＋閃光（文字は出さず怪獣を見せる）→ 倒れる → 着地の揺れのあと大文字 → 土煙とビル倒壊 → 余韻（タップで飛ばせる）
     if (!RM.matches) slowUntil = performance.now() + 800;
-    flash(); boom(V(kx, ky, 90), 50, 0xffffff); shake(5, 400); sfx('win');
-    await anim(2200, q => { o.rotation.z = Math.min(1, q * 1.4) * 1.3; o.position.y = -q * q * 25; });
-    shake(12, 800); sfx('collapse');
-    smoke(o.position, 10); dust(kx, ky);
-    await collapseNear(kx, ky);
-    await sleep(1500);
+    flash(.5); boom(V(kx, ky, 90), 50, 0xffffff); shake(5, 400); sfx('win');
+    const fall = anim(2200, q => { o.rotation.z = Math.min(1, q * 1.4) * 1.3; o.position.y = -q * q * 25; });
+    await skippable((async () => {
+      await fall; if (skipNow) return;
+      shake(12, 800); sfx('collapse');
+      smoke(o.position, 5); dust(kx, ky);
+      showBanner('ザグルム撃破！', '作戦成功', 6000, 'top');
+      await collapseNear(kx, ky); if (skipNow) return;
+      await sleep(endsSeen ? 600 : 1000);
+    })(), 1500);
+    endsSeen++; if (game !== g0) return;
     const pen = Object.entries(sc.pen).filter(([, v]) => v > 0).map(([k, v]) => `${k} −${Math.round(v)}`).join('／') || 'なし';
     const ri = RANKS.indexOf(sc.rank), next = ri < 3 ? `次のランク（${RANKS[ri + 1]}）まであと ${Math.ceil(RANK_MIN[RANKS[ri + 1]] - sc.s)} 点` : '最高ランク！';
     showResult('作戦成功', sc.rank, `<b>撃破タイム</b> ${clock(sc.t)}　<b>失った部隊</b> ${game.lost}　<b>都市被害</b> ${sc.dmg}%
@@ -1478,10 +1507,13 @@ ${beamLine()}
 ${next}
 <b>次の一手</b> ${esc(nextTip(true))}`, saveBest(sc.rank, sc.t, Math.round(sc.s)));
   } else {
-    // 負け：目標で大爆発（見た目だけ）
-    camEv = 'lose'; sfx('lose');
-    if (why === '防衛目標が破壊された') { fireball(V(0, 0, 30), 110); shake(11, 700); sfx('bomb'); }
-    await sleep(1400);
+    // 負け：目標到達なら駅が崩れる。全滅ならカメラは怪獣のまま咆哮（見た目だけ）
+    const g0 = game, reach = why === '防衛目標が破壊された';
+    camEv = reach ? 'lose' : 'wipe'; sfx('lose');
+    if (reach) { fireball(V(0, 0, 30), 110); shake(11, 700); sfx('bomb'); flash(.5); showBanner('作戦失敗', '防衛目標が破壊された', 6000, 'top'); }
+    else { sfx('roar'); shake(4, 600); showBanner('作戦失敗', '全部隊、戦闘不能', 6000, 'top'); }
+    await skippable((reach ? collapseNear(0, 0, 150) : sleep(400)).then(() => sleep(1200)), 600);
+    endsSeen++; if (game !== g0) return;
     showResult('作戦失敗', '—', `${esc(why)}。
 <b>怪獣の残り体力</b> ${Math.max(0, Math.round(game.k.hp))}　<b>都市被害</b> ${sc.dmg}%
 ${beamLine()}
@@ -1489,24 +1521,37 @@ ${beamLine()}
 <b>次の一手</b> ${esc(nextTip(false))}`, '');
   }
 }
+// 撃破・負けの余韻：minMs たったら「タップで結果へ」を出し、3D画面のタップで飛ばせる
+let endsSeen = 0, skipNow = false;
+function skippable(p, minMs) {
+  skipNow = false;
+  return new Promise(res => {
+    let done = false;
+    const fin = () => { if (done) return; done = true; skipNow = true; $('#skipchip').classList.remove('on'); $('.view').removeEventListener('pointerdown', tap, true); clearTimeout(tm); res(); };
+    const tap = e => { e.stopPropagation(); fin(); };
+    const tm = setTimeout(() => { if (done) return; $('#skipchip').classList.add('on'); $('.view').addEventListener('pointerdown', tap, true); }, minMs);
+    p.then(fin);
+  });
+}
 // 撃破後の土煙（地面を這って広がる）
 function dust(x, y) {
-  for (let n = 0; n < 14; n++) {
-    const a = n / 14 * Math.PI * 2, m = new THREE.Mesh(G_SPH_LO, new THREE.MeshStandardMaterial({ color: 0x9a8f80, transparent: true, roughness: 1, depthWrite: false }));
+  const N = NARROW() ? 6 : 10;
+  for (let n = 0; n < N; n++) {
+    const a = (n + Math.random() * .5) / N * Math.PI * 2, m = puff(0xb3a690, .8);
     m.position.copy(V(x, y, 8)); world.add(m);
-    const r = 120 + Math.random() * 60, s0 = 14 + Math.random() * 10;
-    anim(2600 + Math.random() * 800, t => { const e = 1 - Math.pow(1 - t, 3); m.position.set(x + Math.cos(a) * r * e, 8 + t * 25, -(y + Math.sin(a) * r * e)); m.scale.setScalar(s0 * (1 + e * 1.6)); m.material.opacity = .75 * (1 - t); if (t >= 1) drop(m); });
+    const r = 110 + Math.random() * 60, s0 = 16 + Math.random() * 8;
+    anim(2600 + Math.random() * 800, t => { const e = 1 - Math.pow(1 - t, 3); m.quaternion.copy(BB_Q); m.position.set(x + Math.cos(a) * r * e, 12 + t * 30, -(y + Math.sin(a) * r * e)); m.scale.setScalar(s0 * (1 + e * 1.4)); m.material.opacity = .8 * (1 - t) * Math.min(1, t * 8); if (t >= 1) drop(m); });
   }
   ring(V(x, y, 4), 220, 0xd8c8a8, 900);
 }
 // 周りのビルが順に崩れる（見た目だけ：feature-state を変えるだけで、都市被害の判定には触れない）
-async function collapseNear(x, y) {
-  const near = nearBlds(x, y, 170).filter(b => !b.dead && b.h >= 15 && Math.hypot(b.x - x, b.y - y) < 170).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)).slice(0, 6);
+async function collapseNear(x, y, R = 170) {
+  const near = nearBlds(x, y, R).filter(b => !b.dead && b.h >= 15 && Math.hypot(b.x - x, b.y - y) < R).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)).slice(0, 6);
   for (const b of near) {
     await sleep(220);
-    if (!game) return;
+    if (!game || skipNow) return;
     map.setFeatureState({ source: 'bld', id: b.id }, { dead: true });
-    smoke(V(b.x, b.y, Math.min(b.h, 60) * .5), 5, b.r * 2, 50, 0x8d8478); shake(3, 250); sfx('collapse');
+    smoke(V(b.x, b.y, Math.min(b.h, 60) * .5), 2, b.r * 2, 50, 0x8d8478); shake(3, 250); sfx('collapse');
   }
 }
 const supLine = () => { const c = {}; for (const s of game.supUsed) { const kd = s.split('@')[0]; c[kd] = (c[kd] || 0) + 1; } return Object.keys(SUPPLY).map(kd => `${SUP_NAME[kd]} ${c[kd] || 0}/${SUPPLY[kd]}`).join('・') + (game.bombCancel ? `（爆撃で熱線を中断 ${game.bombCancel}回）` : ''); };
@@ -1532,7 +1577,9 @@ function tipHead(win) {
     if (!game.flanked) return '火力が足りなかった。戦車隊と航空隊に「回り込み」を指示すると、背後からダメージ2倍で撃てる';
     if (game.lost >= 2) return `部隊が${game.lost}つ減って火力が落ちた。予兆が出たら、赤いボタンで帯の中の部隊だけ逃がそう`;
     if (avg >= 2.5) return `退避が早すぎて攻撃が止まっていた（平均 残り${avg.toFixed(1)}秒）。残り2秒まで待とう`;
-    return 'あと一歩。硬直（攻め時）に「突撃」を重ねると、一気に削れる';
+    if (game.k.hp <= K.hp * .25) return 'あと一歩。硬直（攻め時）に「突撃」を重ねると、一気に削れる';
+    if (game.backHits < 80) return '背後から当たっていない。回り込み中の部隊がビルに遮られていないか、作戦マップで確認しよう';
+    return '削りが足りなかった。硬直（攻め時）の「突撃」と、爆撃の足止めでもっと削れる';
   }
   if (!win && game.why === '全部隊が撃破された') return '部隊が全滅した。予兆（赤い帯）が出たら、赤いボタンで帯の中の部隊を逃がそう。薙ぎ払いはビル陰か煙幕で';
   if (game.finalFired) return K.bombFinal ? '大熱線を許した。黄色いボタン（全軍突撃）に航空爆撃を重ねると阻止しやすい' : '大熱線を許した。この条件では爆撃が効かないので、黄色いボタン（全軍突撃）を早めに押そう';
@@ -1543,7 +1590,7 @@ function tipHead(win) {
   return '';
 }
 function nextTip(win) { const h = tipHead(win), c = COND_TIP[game.cond.id]; return h ? h + '\n' + c : c; }
-function showResult(t, r, html, best) { $('#rTitle').textContent = t; $('#rRank').textContent = r; $('#rText').innerHTML = html; $('#rBest').textContent = best; $('#result').hidden = false; }
+function showResult(t, r, html, best) { $('#banner').classList.remove('on'); $('#rTitle').textContent = t; $('#rRank').textContent = r; $('#rText').innerHTML = html; $('#rBest').textContent = best; $('#result').hidden = false; }
 $('#again').onclick = () => { $('#result').hidden = true; $('#brief').hidden = true; $('#title').hidden = false; game = null; };
 
 /* ===== 起動 ===== */
@@ -1603,7 +1650,7 @@ if (MOCK || QS.has('debug')) {
     K, KB, CONDS, cond: null, TYPES, get game() { return game; }, start,
     order: (o, type = 'all') => order(o, game.units.filter(u => !u.dead && (type === 'all' || u.type === type)), GLABEL[type] || type),
     move: (x, y, type = 'all') => issueMove(x, y, game.units.filter(u => !u.dead && (type === 'all' || u.type === type)), GLABEL[type] || type),
-    setSpeed: s => setSpeedUI(s), tip: w => nextTip(w), shake, sfx, SND, map, dodge: () => dodgeInBeam(), banner: () => bannerAction(), support: (kd, x, y) => supportCall(kd, x, y), reseed: n => { seed = n; },
+    setSpeed: s => setSpeedUI(s), tip: w => nextTip(w), shake, sfx, SND, map, fxs: { dust, collapseNear, fireball, smoke, flash, V }, dodge: () => dodgeInBeam(), banner: () => bannerAction(), support: (kd, x, y) => supportCall(kd, x, y), reseed: n => { seed = n; },
     sim(policy, maxSec = 600) {
       newGame(); game.headless = true;
       const api = { order: this.order, move: this.move, dodge: this.dodge, banner: this.banner, support: this.support, game };
