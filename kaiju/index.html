@@ -43,6 +43,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .tag.goal{width:auto;font-size:12px;font-weight:700;padding:1px 6px;border-radius:6px;background:var(--gold);color:#1a1200;white-space:nowrap}
 .warn{position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:3;background:var(--red);color:#fff;font-weight:700;padding:6px 14px;border-radius:20px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
 .warn.on{opacity:1}
+.warn button{pointer-events:none;margin-left:8px;border:0;border-radius:14px;background:#fff;color:#c00;font-weight:700;padding:4px 10px;font-size:13px}
+.warn.on button{pointer-events:auto}
 .sec{padding:10px 12px;border-bottom:1px solid var(--line)}
 .row{display:flex;gap:6px;align-items:center}
 .time{font-family:"Dela Gothic One",sans-serif;font-size:18px;flex:1;font-variant-numeric:tabular-nums}
@@ -93,7 +95,7 @@ button{font:inherit;color:inherit;cursor:pointer}
       </div>
       <div class="card mini">都市被害<b id="dmg">0%</b></div>
     </div>
-    <div class="warn" id="warn">熱線の予兆！ 退避かビル陰を指示</div>
+    <div class="warn" id="warn"><span id="warnT">熱線の予兆！</span><button id="dodgeBtn">帯の中を退避</button></div>
   </div>
 
   <aside class="side">
@@ -191,8 +193,9 @@ const TYPES = {
   jet:     { label: '戦闘機',   hp: 60,  speed: 55, range: 200, dmg: 22, cd: 1.8, fly: true,  los: false, keep: 175, atkKeep: 115 },
 };
 const ORDERS = { auto: '自動', attack: '突撃', flank: '回り込み', move: '地点へ', cover: 'ビル陰', retreat: '退避' };
-const K = { hp: 13000, speed: 2.3, rage: 1.45, tailR: 120, tailDmg: 18, tailCd: 3, biteR: 140, biteDmg: 18, biteCd: 3.5, beamCd: 24, beamCdRage: 16, charge: 3.5, beamLen: 480, beamW: 38, beamDmg: 120, stompR: 42,
-  backMul: 2.5, atkRate: 1.3, react: 0.8, turnAt: 400, turnT: 3, coverR: 260 };
+const K = { hp: 13000, speed: 2.5, rage: 1.45, tailR: 120, tailDmg: 18, tailCd: 3, biteR: 140, biteDmg: 18, biteCd: 3.5, beamCd: 24, beamCdRage: 16, charge: 3.5, beamLen: 480, beamW: 38, beamDmg: 120, stompR: 42,
+  backMul: 2.0, atkRate: 1.3, react: 0.8, turnAt: 400, coverR: 260,
+  qCharge: 2.5, qLen: 300, qW: 26, qDmg: 100, stagger: 4, staggerMul: 2.5, atkDur: 7, atkSpeed: 1.5, firstCharge: 6 };
 
 /* ===== 地図 ===== */
 let stage = STAGES[0];
@@ -421,7 +424,7 @@ function newGame() {
   game = { t: 0, state: 'run', k, units: [], lost: 0, backHits: 0, dealt: 0, events: [], beams: 0, beamHit: 0, beamDodge: 0, beamBlock: 0, turns: 0, lastBack: -9 };
   const plan = [['tank', '戦車1'], ['tank', '戦車2'], ['tank', '戦車3'], ['missile', 'ミサイル1'], ['missile', 'ミサイル2'], ['jet', '戦闘機1'], ['jet', '戦闘機2']];
   plan.forEach(([type, name], n) => {
-    const T = TYPES[type], a = ang + (n - 3) * .35, r = type === 'missile' ? 60 : 140;
+    const T = TYPES[type], a = ang + (n - 3) * .6, r = (type === 'missile' ? 60 : 140) + rnd() * 50;
     const slot = { 戦車1: -1, 戦車2: 0, 戦車3: 1, ミサイル1: -.5, ミサイル2: .5 }[name] || 0;
     const u = { type, name, slot, hp: T.hp, x: Math.cos(a) * r, y: Math.sin(a) * r, order: 'auto', target: null, cd: rnd() * T.cd, dead: false, orbit: rnd() * 6.28, obj: makeUnit(type), h: T.fly ? 140 : 0 };
     world.add(u.obj); game.units.push(u);
@@ -444,7 +447,7 @@ function moveToward(o, tx, ty, sp, dt) {
 function inBeam(u, bm) {
   const t = ((u.x - bm.x) * bm.dx + (u.y - bm.y) * bm.dy) / bm.len;
   if (t <= 0 || t > 1) return false;
-  return Math.hypot(u.x - (bm.x + bm.dx * bm.len * t), u.y - (bm.y + bm.dy * bm.len * t)) < K.beamW + 12;
+  return Math.hypot(u.x - (bm.x + bm.dx * bm.len * t), u.y - (bm.y + bm.dy * bm.len * t)) < (bm.w || K.beamW) + 12;
 }
 function behind(u, k) { const dx = u.x - k.x, dy = u.y - k.y, d = Math.hypot(dx, dy) || 1; return (dx * k.fx + dy * k.fy) / d < -.4; }
 
@@ -453,12 +456,12 @@ function coverSpot(u) {
   const k = game.k;
   if (u.coverB && !u.coverB.dead && dist(u.coverB, u) < K.coverR + 40) {
     const b = u.coverB, dx = b.x - k.x, dy = b.y - k.y, d = Math.hypot(dx, dy) || 1;
-    if (d > 70) return { x: b.x + dx / d * (b.r + 16), y: b.y + dy / d * (b.r + 16) };
+    if (d > K.tailR + 20) return { x: b.x + dx / d * (b.r + 16), y: b.y + dy / d * (b.r + 16) };
   }
   let best = null, bd = 1e9;
   for (const b of nearBlds(u.x, u.y, K.coverR)) {
     if (b.dead || b.h < SHIELD_H) continue;
-    const dk = dist(b, k); if (dk < 90) continue;
+    const dk = dist(b, k); if (dk < K.tailR + 30) continue;
     const s = dist(b, u) + Math.max(0, 200 - dk) * .8;
     if (s < bd && dist(b, u) < K.coverR) { bd = s; best = b; }
   }
@@ -471,6 +474,7 @@ function unitAI(u, dt) {
   let tx = u.x, ty = u.y, sp = T.speed;
   const ax = (u.x - k.x) / (d || 1), ay = (u.y - k.y) / (d || 1);
   const bm = k.state === 'charge' ? k.beam : null;
+  if (u.order === 'attack' && game.t >= u.atkUntil) { u.order = u.atkPrev || 'auto'; u.atkA = null; if (!game.headless) renderUnits(); }
   const order = u.order === 'auto' && u.hp < T.hp * .3 ? 'retreat' : u.order;
   // 熱線の回避：退避命令中は即座に速く逃げる。それ以外は反応が遅れる（残り K.react 秒から通常速度）
   let cs = null;
@@ -488,8 +492,8 @@ function unitAI(u, dt) {
   } else if (order === 'move' && u.target) {
     tx = u.target.x; ty = u.target.y; u.status = '移動';
   } else if (order === 'retreat') {
-    const want = Math.max(T.range * .95, 380);
-    if (d < want) { tx = k.x + ax * (want + 30); ty = k.y + ay * (want + 30); }
+    // 予兆中は帯の外で待機（遠くまで逃げない）。予兆以外では距離を取る
+    if (!bm) { const want = Math.max(T.range * .95, 380); if (d < want) { tx = k.x + ax * (want + 30); ty = k.y + ay * (want + 30); } }
     u.status = '退避';
   } else if (order === 'flank') {
     const r = T.fly ? T.keep : Math.min(T.range * .8, 300), bx = k.x - k.fx * r, by = k.y - k.fy * r;
@@ -523,11 +527,12 @@ function unitAI(u, dt) {
     const dd = dist(u, o); if (dd < 30 && dd > .1) { tx += (u.x - o.x) / dd * 25; ty += (u.y - o.y) / dd * 25; }
   }
   tx = clamp(tx, -HALF - 150, HALF + 150); ty = clamp(ty, -HALF - 150, HALF + 150);
+  if (order === 'attack') sp *= K.atkSpeed;
   moveToward(u, tx, ty, sp, dt);
   u.cd -= dt;
   if (u.cd <= 0 && order !== 'retreat' && d <= T.range && !(T.los && blocked(u.x, u.y, k.x, k.y, BLOCK_H))) {
     u.cd = T.cd * (.9 + rnd() * .2) / (order === 'attack' ? K.atkRate : 1);
-    const back = behind(u, k), dmg = Math.round(T.dmg * (back ? K.backMul : 1) * (.9 + rnd() * .2));
+    const back = behind(u, k), dmg = Math.round(T.dmg * (back ? K.backMul : 1) * (k.state === 'stagger' && order === 'attack' ? K.staggerMul : 1) * (.9 + rnd() * .2));
     k.hp -= dmg; game.dealt += dmg; u.dealt = (u.dealt || 0) + dmg;
     if (back) { game.backHits++; game.lastBack = game.t; k.backAcc += dmg; k.backBy.set(u, (k.backBy.get(u) || 0) + dmg); }
     u.face = [k.x - u.x, k.y - u.y];
@@ -546,14 +551,33 @@ function kaijuAI(dt) {
   const k = game.k, rage = k.hp < K.hp / 2, alive = game.units.filter(u => !u.dead);
   k.tailT -= dt; k.biteT -= dt; k.beamT -= dt;
   if (k.state === 'charge') { k.chargeT -= dt; if (k.chargeT <= 0) fireBeam(); return; }
-  if (k.state === 'fire') { k.fireT -= dt; if (k.fireT <= 0) { k.state = 'walk'; k.beam = null; k.beamT = (rage ? K.beamCdRage : K.beamCd) * (.75 + rnd() * .5); } return; }
-  // 振り向き：背後から一定量撃たれたら、いちばん撃ってきた部隊の方を向いて立ち止まる
+  if (k.state === 'fire') {
+    k.fireT -= dt; if (k.fireT > 0) return;
+    const quick = k.beam && k.beam.quick; k.beam = null;
+    endTempOrders();
+    if (quick) { k.state = 'walk'; k.beamT = Math.max(k.beamT, 5); }
+    else { k.state = 'stagger'; k.stagT = K.stagger; k.beamT = (rage ? K.beamCdRage : K.beamCd) * (.75 + rnd() * .5); logMsg('ザグルムが熱線の反動で硬直！ 今が攻め時'); }
+    return;
+  }
+  // 硬直：熱線の後、歩かず・尻尾も噛みつきもしない（受けるダメージ増）
+  if (k.state === 'stagger') { k.stagT -= dt; if (k.stagT <= 0) k.state = 'walk'; return; }
+  // 振り向き熱線：背後から一定量撃たれたら、いちばん撃ってきた部隊へ振り向いて短い予兆の熱線で反撃
   if (k.state === 'walk' && k.backAcc >= K.turnAt) {
     let src = null, mx = 0; for (const [u, v] of k.backBy) if (!u.dead && v > mx) { mx = v; src = u; }
     k.backAcc = 0; k.backBy.clear();
-    if (src) { const d = dist(src, k) || 1; k.fx = (src.x - k.x) / d; k.fy = (src.y - k.y) / d; k.state = 'turn'; k.turnT = K.turnT; game.turns++; logMsg(`ザグルムが${src.name}の方へ振り向いた！`); }
+    if (src) {
+      // 背後にいる部隊を最も多く巻き込める向きへ（地上部隊を優先）
+      const mk = t => { const d = dist(t, k) || 1; return { x: k.x, y: k.y, dx: (t.x - k.x) / d, dy: (t.y - k.y) / d, len: K.qLen, w: K.qW, dmg: K.qDmg, quick: true }; };
+      let bm = mk(src), bs = -1;
+      for (const t of alive) {
+        if (!behind(t, k) || dist(t, k) > K.qLen || dist(t, k) < 30) continue;
+        const c = mk(t), sc = alive.filter(u => inBeam(u, c)).reduce((a, u) => a + (TYPES[u.type].fly ? .5 : 1), 0) + (t === src ? .25 : 0);
+        if (sc > bs) { bs = sc; bm = c; }
+      }
+      k.fx = bm.dx; k.fy = bm.dy; k.state = 'charge'; k.chargeT = K.qCharge; k.beam = bm; bm.threat = alive.filter(u => inBeam(u, bm));
+      game.turns++; logMsg(`ザグルムが${src.name}の方へ振り向いた！ 振り向き熱線の予兆`); return;
+    }
   }
-  if (k.state === 'turn') { k.turnT -= dt; if (k.turnT <= 0) k.state = 'walk'; }
   if (k.beamT <= 0) {
     let best = null;
     const gd = Math.hypot(k.x, k.y) || 1;
@@ -566,15 +590,17 @@ function kaijuAI(dt) {
     // 部隊を狙えないときは防衛目標の方向へ街を焼く
     if (!best && gd > 120) best = { bm: { x: k.x, y: k.y, dx: -k.x / gd, dy: -k.y / gd, len: K.beamLen } };
     if (best) {
-      k.state = 'charge'; k.chargeT = K.charge; k.beam = best.bm; k.fx = best.bm.dx; k.fy = best.bm.dy; game.beams++;
+      k.state = 'charge'; k.chargeT = game.beams === 0 ? K.firstCharge : K.charge; k.beam = best.bm; k.fx = best.bm.dx; k.fy = best.bm.dy; game.beams++;
       k.beam.threat = alive.filter(u => inBeam(u, best.bm));
-      logMsg('ザグルムの背中が光っている…熱線の予兆！'); return;
+      logMsg('ザグルムの背中が光っている…熱線の予兆！');
+      if (game.beams === 1 && !game.headless && speed > 0) { setSpeedUI(0); hint('一時停止中：「帯の中を退避」を押して再開しよう'); }
+      return;
     }
     k.beamT = 3;
   }
-  const sp = k.state === 'turn' ? 0 : K.speed * (rage ? K.rage : 1) * (alive.some(u => !TYPES[u.type].fly && dist(u, k) < K.tailR) ? .5 : 1);
+  const sp = K.speed * (rage ? K.rage : 1) * (alive.some(u => !TYPES[u.type].fly && dist(u, k) < K.tailR) ? .5 : 1);
   const d0 = Math.hypot(k.x, k.y);
-  if (d0 > 1 && k.state !== 'turn') { k.fx = -k.x / d0; k.fy = -k.y / d0; }
+  if (d0 > 1) { k.fx = -k.x / d0; k.fy = -k.y / d0; }
   moveToward(k, 0, 0, sp, dt);
   k.walk = (k.walk || 0) + dt * sp;
   for (const b of nearBlds(k.x, k.y, K.stompR)) if (!b.dead && Math.hypot(b.x - k.x, b.y - k.y) < K.stompR + b.r * .5) { if (kill(b) && !game.headless) smoke(V(b.x, b.y, 10), 2); }
@@ -595,12 +621,13 @@ function fireBeam() {
   const len = hit ? bm.len * hit.t : bm.len;
   const cut = { ...bm, len };
   const hitNow = game.units.filter(u => !u.dead && inBeam(u, cut));
-  for (const u of hitNow) hurt(u, K.beamDmg, 'beam');
+  for (const u of hitNow) hurt(u, bm.dmg || K.beamDmg, 'beam');
   game.beamHit += hitNow.length;
   for (const u of bm.threat || []) if (!hitNow.includes(u) && !u.dead) { if (inBeam(u, bm)) game.beamBlock++; else game.beamDodge++; }
   for (let s = 30; s < len; s += 20) {
     const x = bm.x + bm.dx * s, y = bm.y + bm.dy * s;
-    for (const bb of nearBlds(x, y, K.beamW)) if (!bb.dead && Math.hypot(bb.x - x, bb.y - y) < K.beamW * .6 + bb.r * .5) kill(bb);
+    const bw = bm.w || K.beamW;
+    for (const bb of nearBlds(x, y, bw)) if (!bb.dead && Math.hypot(bb.x - x, bb.y - y) < bw * .6 + bb.r * .5) kill(bb);
     if (!game.headless && s % 60 < 20) boom(V(x, y, 12), 22, 0x9ff3ff);
   }
   if (hit) { kill(hit.b); if (!game.headless) smoke(V(hit.b.x, hit.b.y, 30), 6); logMsg('高層ビルが熱線をさえぎった！'); }
@@ -633,12 +660,13 @@ function syncVisuals(now) {
   for (const s of k.obj.userData.spikes) s.material.emissiveIntensity = ch ? 1.5 + Math.sin(now / 90) * 1.2 : .5;
   if (ch && k.beam) {
     const bm = k.beam; beamStrip.visible = true;
-    beamStrip.scale.set(K.beamW * 2, 1, bm.len);
+    beamStrip.scale.set((bm.w || K.beamW) * 2, 1, bm.len);
     beamStrip.position.copy(V(bm.x + bm.dx * bm.len / 2, bm.y + bm.dy * bm.len / 2, 2));
     beamStrip.rotation.y = yawOf(bm.dx, bm.dy);
     beamStrip.material.opacity = .25 + .2 * Math.sin(now / 100);
   } else beamStrip.visible = false;
   $('#warn').classList.toggle('on', ch);
+  if (ch && k.beam) { const q = k.beam.quick ? '振り向き熱線！' : '熱線の予兆！'; if ($('#warnT').textContent !== q) $('#warnT').textContent = q; }
   for (const u of game.units) {
     if (u.dead) continue;
     const T = TYPES[u.type];
@@ -684,7 +712,7 @@ function drawTac() {
   const k = game.k;
   if (k.state === 'charge' && k.beam) {
     const bm = k.beam, [x0, y0] = P(bm.x, bm.y), [x1, y1] = P(bm.x + bm.dx * bm.len, bm.y + bm.dy * bm.len);
-    ctx.strokeStyle = `rgba(255,45,85,${.35 + .25 * Math.sin(performance.now() / 100)})`; ctx.lineWidth = K.beamW * 2 * SC; ctx.lineCap = 'butt';
+    ctx.strokeStyle = `rgba(255,45,85,${.35 + .25 * Math.sin(performance.now() / 100)})`; ctx.lineWidth = (bm.w || K.beamW) * 2 * SC; ctx.lineCap = 'butt';
     ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
   }
   const [gx, gy] = P(0, 0);
@@ -701,7 +729,7 @@ function drawTac() {
   ctx.fillStyle = '#ff3b30'; ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-9, 9); ctx.lineTo(-5, 0); ctx.lineTo(-9, -9); ctx.closePath(); ctx.fill();
   ctx.restore();
   if (game.t - game.lastBack < .6) { ctx.fillStyle = '#ffc533'; ctx.font = '700 12px "Noto Sans JP",sans-serif'; ctx.fillText('背後×2', kx, ky - 16); }
-  if (k.state === 'turn') { ctx.fillStyle = '#ff9f0a'; ctx.font = '700 12px "Noto Sans JP",sans-serif'; ctx.fillText('振り向き', kx, ky + 22); }
+  if (k.state === 'stagger') { ctx.fillStyle = '#34c759'; ctx.font = '700 12px "Noto Sans JP",sans-serif'; ctx.fillText('硬直！', kx, ky + 22); }
   ctx.font = '700 13px system-ui,sans-serif'; ctx.textBaseline = 'middle';
   for (const u of game.units) {
     if (u.dead) continue;
@@ -739,11 +767,30 @@ $('#grp').addEventListener('click', e => {
   selGroup = b.dataset.g; selUnit = null; pendingMove = false; setGroupUI();
   hint(`${b.textContent}を選択中`);
 });
+// 予兆中に出した退避・ビル陰は一時命令：熱線を撃ち終えたら直前の命令へ戻す
+function endTempOrders() {
+  let n = 0;
+  for (const u of game.units) if (u.tempPrev) { if (!u.dead && (u.order === 'retreat' || u.order === 'cover')) { u.order = u.tempPrev; u.covered = false; u.coverB = null; n++; } u.tempPrev = null; }
+  if (n && !game.headless) { renderUnits(); setGroupUI(); }
+}
+// 赤帯の中にいる部隊だけ一時退避
+function dodgeInBeam() {
+  const k = game && game.k; if (!k || k.state !== 'charge' || !k.beam) return 0;
+  const us = game.units.filter(u => !u.dead && inBeam(u, k.beam) && u.order !== 'retreat');
+  if (us.length) order('retreat', us, `帯の中の${us.length}部隊`);
+  return us.length;
+}
 function order(o, us = selected(), label = who()) {
   if (!us.length) return;
   if (o === 'move') { pendingMove = true; setGroupUI(); hint('作戦マップか3D画面で、移動先をタップしてください'); return; }
   pendingMove = false;
-  us.forEach(u => { u.order = o; u.target = null; u.covered = false; u.coverB = null; u.atkA = null; });
+  const temp = (o === 'retreat' || o === 'cover') && game.k.state === 'charge';
+  us.forEach(u => {
+    if (temp) { if (!u.tempPrev) u.tempPrev = u.order === 'retreat' || u.order === 'cover' ? 'auto' : u.order; }
+    else u.tempPrev = null;
+    if (o === 'attack') { u.atkPrev = u.order === 'attack' ? (u.atkPrev || 'auto') : u.order; u.atkUntil = game.t + (game.k.state === 'stagger' ? game.k.stagT + .5 : K.atkDur); }
+    u.order = o; u.target = null; u.covered = false; u.coverB = null; u.atkA = null;
+  });
   setGroupUI(); hint(`${label}に「${ORDERS[o]}」を指示`); logMsg(`${label}：${ORDERS[o]}`);
 }
 $('#ord').addEventListener('click', e => { const b = e.target.closest('button'); if (b && game) order(b.dataset.o); });
@@ -774,7 +821,7 @@ function uiTick() {
   const k = game.k;
   $('#time').textContent = clock(game.t);
   $('#kHp').style.width = Math.max(0, k.hp / K.hp * 100) + '%';
-  $('#kInfo').textContent = `${Math.max(0, Math.round(k.hp))} / ${K.hp}${k.state === 'turn' ? '　振り向き' : k.hp < K.hp / 2 ? '　激昂' : ''}`;
+  $('#kInfo').textContent = `${Math.max(0, Math.round(k.hp))} / ${K.hp}${k.state === 'stagger' ? '　硬直中（攻め時）' : k.hp < K.hp / 2 ? '　激昂' : ''}`;
   $('#dmg').textContent = Math.round(deadArea / totalArea * 100) + '%';
   game.units.forEach((u, n) => {
     const bar = tags[n]?.el.querySelector('i'); if (bar) bar.style.width = Math.max(0, u.hp / TYPES[u.type].hp * 100) + '%';
@@ -783,17 +830,16 @@ function uiTick() {
     row.querySelector('.o').textContent = u.dead ? '撃破' : (u.status && u.status !== ORDERS[u.order] && u.status !== '交戦' ? u.status : ORDERS[u.order]);
   });
 }
-$('#speed').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  speed = +b.dataset.s; document.querySelectorAll('#speed .tb').forEach(x => x.classList.toggle('on', x === b));
-});
+function setSpeedUI(v) { speed = v; document.querySelectorAll('#speed .tb').forEach(x => x.classList.toggle('on', +x.dataset.s === v)); }
+$('#speed').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setSpeedUI(+b.dataset.s); });
+$('#dodgeBtn').addEventListener('click', e => { e.stopPropagation(); const n = dodgeInBeam(); if (!n) hint('帯の中に部隊はいません'); });
 $('#follow').onclick = () => { follow = !follow; $('#follow').classList.toggle('on', follow); };
 
 /* ===== 終了 ===== */
 function score() {
   const dmg = Math.round(deadArea / totalArea * 100), t = Math.round(game.t);
-  const s = 100 - Math.max(0, t - 150) / 5 - game.lost * 8 - dmg * 1.5;
-  return { dmg, t, rank: s >= 65 ? 'S' : s >= 45 ? 'A' : s >= 25 ? 'B' : 'C' };
+  const s = 100 - Math.max(0, t - 150) / 4 - game.lost * 8 - dmg * 1.5 - game.beamHit * 5;
+  return { dmg, t, rank: s >= 70 ? 'S' : s >= 50 ? 'A' : s >= 30 ? 'B' : 'C' };
 }
 async function endGame(win, why) {
   if (game.state !== 'run') return;
@@ -808,7 +854,7 @@ async function endGame(win, why) {
     showResult('作戦成功', rank, `撃破タイム ${Math.floor(t / 60)}分${t % 60}秒／失った部隊 ${game.lost}／都市被害 ${dmg}%\n${beamLine()}`);
   } else showResult('作戦失敗', '—', `${why}。怪獣の残り体力 ${Math.max(0, Math.round(game.k.hp))}／都市被害 ${dmg}%\n${beamLine()}`);
 }
-const beamLine = () => `熱線${game.beams}回：直撃 ${game.beamHit}／回避 ${game.beamDodge}／ビルが防いだ ${game.beamBlock}　背後からの命中 ${game.backHits}発・振り向かせた ${game.turns}回`;
+const beamLine = () => `熱線${game.beams}回：直撃 ${game.beamHit}／回避 ${game.beamDodge}／ビルが防いだ ${game.beamBlock}　背後からの命中 ${game.backHits}発・振り向き熱線 ${game.turns}回`;
 function showResult(t, r, txt) { $('#rTitle').textContent = t; $('#rRank').textContent = r; $('#rText').textContent = txt; $('#result').hidden = false; }
 $('#again').onclick = () => { $('#result').hidden = true; $('#title').hidden = false; game = null; };
 
@@ -844,10 +890,10 @@ if (MOCK || QS.has('debug')) {
     K, TYPES, get game() { return game; }, start,
     order: (o, type = 'all') => order(o, game.units.filter(u => !u.dead && (type === 'all' || u.type === type)), GLABEL[type] || type),
     move: (x, y, type = 'all') => issueMove(x, y, game.units.filter(u => !u.dead && (type === 'all' || u.type === type)), GLABEL[type] || type),
-    setSpeed: s => { speed = s; },
+    setSpeed: s => { speed = s; }, dodge: () => dodgeInBeam(),
     sim(policy, maxSec = 600) {
       newGame(); game.headless = true;
-      const api = { order: this.order, move: this.move, game };
+      const api = { order: this.order, move: this.move, dodge: this.dodge, game };
       let nextT = 0;
       while (game.state === 'run' && game.t < maxSec) {
         if (policy && game.t >= nextT) { policy(api, game.t); nextT += 1; }
