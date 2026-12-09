@@ -72,6 +72,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div class="card log" id="log">部隊を選んで、移動先のマスか怪獣をタップ。</div>
   <div class="units" id="units"></div>
   <div class="acts">
+    <button class="btn" id="atk">攻撃</button>
     <button class="btn" id="wait">待機</button>
     <button class="btn go" id="end">ターン終了</button>
   </div>
@@ -86,7 +87,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <p class="sub">実在の街に巨大怪獣が上陸。地球防衛隊を指揮し、防衛目標を守り抜け。</p>
     <div class="stages" id="stages"></div>
     <div class="how">
-      <b>遊び方</b>　部隊をタップ → 青いマスで移動、怪獣をタップで攻撃（各1回）。<br>
+      <b>遊び方</b>　部隊をタップ → 青いマスで移動、怪獣か「攻撃」ボタンで攻撃（各1回）。<br>
       <b>戦車</b>は高いビルが射線をさえぎる。<b>ミサイル車</b>は遠距離。<b>戦闘機</b>はビルを飛び越える。<br>
       <b>怪獣の背後</b>から撃つとダメージ1.5倍。怪獣の隣にいると尻尾で攻撃される。赤い帯は次の<b>熱線</b>の予告。高いビルの陰に隠れれば防げる。<br>
       怪獣が<b>防衛目標</b>に着いたら敗北。
@@ -173,7 +174,7 @@ const gameLayer = {
     const l = new THREE.Matrix4().makeTranslation(origin.x, origin.y, origin.z)
       .scale(new THREE.Vector3(mPerUnit, -mPerUnit, mPerUnit)).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2));
     camera.projectionMatrix = mm.multiply(l);
-    renderer.resetState(); renderer.render(scene, camera);
+    renderer.resetState(); renderer.render(hlScene, camera); renderer.render(scene, camera);
     map.triggerRepaint();
     placeTags();
   }
@@ -324,13 +325,12 @@ function gridGeo() {
   }
   return { type: 'FeatureCollection', features: feats };
 }
-const hl = new THREE.Group(); hl.renderOrder = 10;
+const hlScene = new THREE.Scene(); const hl = new THREE.Group(); hlScene.add(hl);
 const HL_COL = { move: 0x3aa0ff, atk: 0xff3b30, beam: 0xff2d55, goal: 0xffc533 };
 const tileGeo = new THREE.PlaneGeometry(S - 8, S - 8).rotateX(-Math.PI / 2);
 const tileMat = {};
 for (const k in HL_COL) tileMat[k] = new THREE.MeshBasicMaterial({ color: HL_COL[k], transparent: true, opacity: k === 'move' ? .32 : .42, depthTest: false, depthWrite: false });
 function drawHighlights(g) {
-  if (!hl.parent) world.add(hl);
   hl.clear();
   g.features.forEach((f, n) => {
     const t = f.properties.t; if (t === 'none') return;
@@ -419,6 +419,7 @@ function renderUnits() {
 const log = t => { $('#log').textContent = t; };
 function refresh() {
   drawGrid(); renderUnits(); updateTop();
+  $('#atk').disabled = !(sel && !sel.dead && !sel.attacked && inRange(sel, kaiju));
   if (sel && !sel.dead) { ring.visible = true; ring.position.x = sel.obj.position.x; ring.position.z = sel.obj.position.z; } else ring.visible = false;
 }
 
@@ -519,9 +520,10 @@ function planBeam() {
 
 async function kaijuTurn() {
   phase = 'kaiju'; sel = null; refresh();
-  $('#end').disabled = true; $('#wait').disabled = true;
-  await banner('怪獣の行動');
+  $('#end').disabled = true; $('#wait').disabled = true; $('#atk').disabled = true;
   const k = kaiju;
+  map.easeTo({ center: xyToLngLat(...cellXY(k.i, k.j)), duration: 800 });
+  await banner('怪獣の行動');
   if (beamPlan) {
     // 熱線
     log('ザグルムの熱線！');
@@ -622,13 +624,19 @@ map.on('click', async e => {
   const u = units.find(u => !u.dead && u.i === c.i && u.j === c.j);
   if (u) { sel = u; refresh(); describe(u); return; }
   if (!sel) return;
-  if (kaiju.i === c.i && kaiju.j === c.j) {
+  if ((kaiju.i === c.i && kaiju.j === c.j) || hitKaiju(e.point)) {
     if (sel.attacked) return log(`${sel.name}は攻撃済み`);
     if (!inRange(sel, kaiju)) return log(TYPES[sel.type].los && cheb(sel, kaiju) <= TYPES[sel.type].range ? '高いビルが射線をさえぎっている' : '射程外です');
     return attack(sel);
   }
   if (!sel.moved && reachable(sel).has(key(c.i, c.j))) { await moveUnit(sel, c.i, c.j); describe(sel); }
 });
+function hitKaiju(pt) {
+  const base = map.project(xyToLngLat(...cellXY(kaiju.i, kaiju.j)));
+  const nb = map.project(xyToLngLat(...cellXY(kaiju.i + 1, kaiju.j)));
+  const cell = Math.max(12, Math.hypot(nb.x - base.x, nb.y - base.y));
+  return Math.abs(pt.x - base.x) < cell * .9 && pt.y < base.y + cell * .6 && pt.y > base.y - cell * 3.2;
+}
 function describe(u) {
   const T = TYPES[u.type];
   log(`${u.name}：移動${T.move}・射程${T.range}・攻撃${T.dmg}${T.los ? '（ビルで射線が切れる）' : ''}${inRange(u, kaiju) && !u.attacked ? '　→ 怪獣をタップで攻撃' : ''}`);
@@ -639,6 +647,12 @@ $('#units').addEventListener('click', e => {
   sel = u; refresh(); describe(u);
   map.easeTo({ center: xyToLngLat(u.obj.position.x, -u.obj.position.z), duration: 500 });
 });
+$('#atk').onclick = () => {
+  if (phase !== 'player' || !sel) return;
+  if (sel.attacked) return log(`${sel.name}は攻撃済み`);
+  if (!inRange(sel, kaiju)) return log(TYPES[sel.type].los && cheb(sel, kaiju) <= TYPES[sel.type].range ? '高いビルが射線をさえぎっている' : '射程外です。近づこう');
+  attack(sel);
+};
 $('#wait').onclick = () => { if (phase !== 'player' || !sel) return; sel.moved = sel.attacked = true; sel = null; refresh(); };
 $('#end').onclick = () => { if (phase === 'player') kaijuTurn(); };
 $('#again').onclick = () => { $('#result').hidden = true; $('#title').hidden = false; };
@@ -655,6 +669,7 @@ map.on('load', () => {
   for (const l of map.getStyle().layers) if (l.type === 'fill-extrusion' || l.id === 'building') map.setLayoutProperty(l.id, 'visibility', 'none');
   setOrigin(stage.c);
   map.addLayer(gameLayer);
+  map.setPadding({ top: 60, bottom: innerWidth < 600 ? 200 : 170, left: 0, right: 0 });
   ready = true;
 });
 $('#start').onclick = async () => {
