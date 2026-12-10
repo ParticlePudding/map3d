@@ -86,9 +86,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 .rain.on{display:block}
 @keyframes rain{to{background-position:0 0,-48px 180px}}
 /* 戦況オペレーター */
-.op{position:absolute;left:10px;bottom:14px;z-index:4;display:flex;gap:8px;align-items:flex-start;max-width:min(440px,62%);background:rgba(10,14,20,.9);border:1px solid #2f6f9f;border-radius:10px;padding:8px 10px;opacity:0;transform:translateY(6px);transition:opacity .25s,transform .25s;pointer-events:none}
-.op.on{opacity:1;transform:none}
-.op .av{flex:none;width:34px;height:34px;border-radius:50%;background:linear-gradient(160deg,#2f6f9f,#173a55);display:grid;place-items:center;font-weight:700;color:#e8f4ff;font-size:15px;border:1px solid #7fc4ff}
+.op{position:absolute;left:10px;bottom:14px;z-index:4;display:flex;gap:8px;align-items:flex-start;max-width:min(440px,62%);background:rgba(10,14,20,.9);border:1px solid #2f6f9f;border-radius:10px;padding:8px 10px;opacity:0;transition:opacity .2s;pointer-events:none}
+.op.on{opacity:1}
+.op .av{flex:none;width:44px;height:44px;border-radius:50%;border:2px solid #7fc4ff;overflow:hidden;background:#1c3550}
+.op .av svg{display:block;width:100%;height:100%}
+.op .m-g,.op .m-h,.op .brow-h{display:none}
+.op.good .m-n,.op.hi .m-n{display:none}.op.good .m-g{display:inline}.op.hi .m-h,.op.hi .brow-h{display:inline}.op.hi .brow-n{display:none}
+.op.hi .av{border-color:var(--red)}.op.good .av{border-color:var(--green)}
 .op .who{font-size:11px;color:#7fc4ff;font-weight:700;letter-spacing:.02em}
 .op .msg{font-size:13.5px;line-height:1.45;color:#f4f8fc}
 .view:has(.pchip.on) .op{bottom:56px}
@@ -96,7 +100,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .op.hi{border-color:var(--red)}.op.hi .who{color:#ff8a80}
 .op.good{border-color:var(--green)}.op.good .who{color:#7dffb0}
 @media(max-width:900px){
-  .op{bottom:8px;left:8px;max-width:calc(100% - 16px);padding:6px 8px;gap:6px}.op .av{width:26px;height:26px;font-size:12px}.op .who{font-size:10px}.op .msg{font-size:12px;line-height:1.4}
+  .op{bottom:8px;left:8px;max-width:calc(100% - 16px);padding:6px 8px;gap:6px}.op .av{width:34px;height:34px}.op .who{font-size:10px}.op .msg{font-size:12px;line-height:1.4}
   .view:has(.pchip.on) .op{bottom:50px}
   .dep{padding:8px 10px}.dep p{display:none}.dep .lbl{margin:0 0 6px}
   .dep .row{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.dep .row .tb{padding:0 2px;font-size:11.5px;min-height:36px}
@@ -115,6 +119,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 .dep .row{flex-wrap:wrap}
 .dep .go{min-height:44px;font-size:16px;margin-top:6px}
 .side.deploying .supsec,.side.deploying #speed{opacity:.35;pointer-events:none}
+.dmgs{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:12px}
+.dmgs dt{color:var(--sub)}.dmgs dd{margin:0;font-variant-numeric:tabular-nums}.dmgs dd b{color:#ff8a80}
+.side.deploying .dmgsec{display:none}
+.place{display:flex;gap:6px;margin:0 0 8px}.place input{flex:1;min-width:0;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink)}
+.place button{border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.1);font-weight:700;padding:0 14px}
+.placeRes{display:grid;gap:4px;margin:0 0 10px;max-height:180px;overflow:auto}.placeRes button{text-align:left;border:1px solid var(--line);background:rgba(255,255,255,.04);border-radius:8px;padding:8px 10px;font-size:13px}
+.placeRes .none{font-size:12px;color:var(--sub)}
 @media (prefers-reduced-motion:reduce){.rain{animation:none}}
 .cond.tap{pointer-events:auto;cursor:pointer;border:0;font:inherit;font-size:11px;font-weight:700;line-height:1.5}
 .cond.tap::after{content:"？";display:inline-block;margin-left:4px;width:14px;height:14px;line-height:14px;border-radius:50%;background:#fff;color:#5e5ce6;font-size:10px;text-align:center;vertical-align:1px}
@@ -214,7 +225,25 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div class="rain" id="rain"></div>
     <div class="flash" id="flash"></div>
     <div class="skipchip" id="skipchip">タップで結果へ</div>
-    <div class="op" id="op"><div class="av">早</div><div><div class="who" id="opWho">戦況オペレーター 早瀬</div><div class="msg" id="opMsg"></div></div></div>
+    <div class="op" id="op"><div class="av"><svg viewBox="0 0 40 40" aria-label="早瀬"><defs><clipPath id="avc"><circle cx="20" cy="20" r="20"/></clipPath></defs><g clip-path="url(#avc)">
+<rect width="40" height="40" fill="#1c3550"/>
+<path d="M6 40c1-7 7-10 14-10s13 3 14 10z" fill="#2c4a6a"/><path d="M16 31l4 4 4-4" fill="none" stroke="#e8eef4" stroke-width="1.4"/>
+<rect x="17" y="25" width="6" height="6" fill="#f1d3bd"/>
+<path d="M9.5 18c0-7 4.6-11.5 10.5-11.5S30.5 11 30.5 18v8c-2 1-4-1-4-1V17H13.5v8s-2 2-4 1z" fill="#3a2a2e"/>
+<ellipse cx="20" cy="19.5" rx="8.6" ry="9.4" fill="#f6dcc8"/>
+<path d="M11 16c1.5-5 5-7.5 9-7.5 4.6 0 8 3 9 7.5-2.5-1.2-4-2.8-5-4.6-1.4 2-4.6 3.6-8.4 3.8-1.6 0-3.2.3-4.6.8z" fill="#3a2a2e"/>
+<g class="brow-n"><path d="M14.3 16.4l3.2-.4M22.5 16l3.2.4" stroke="#3a2a2e" stroke-width=".9" stroke-linecap="round"/></g>
+<g class="brow-h"><path d="M14.3 15.6l3.2 1M22.5 16.6l3.2-1" stroke="#3a2a2e" stroke-width=".9" stroke-linecap="round"/></g>
+<ellipse cx="16" cy="20" rx="1.7" ry="2.3" fill="#24324a"/><ellipse cx="24" cy="20" rx="1.7" ry="2.3" fill="#24324a"/>
+<circle cx="16.6" cy="19.2" r=".7" fill="#fff"/><circle cx="24.6" cy="19.2" r=".7" fill="#fff"/>
+<ellipse cx="13.8" cy="23.2" rx="1.4" ry=".8" fill="#f2a7a0" opacity=".55"/><ellipse cx="26.2" cy="23.2" rx="1.4" ry=".8" fill="#f2a7a0" opacity=".55"/>
+<path class="m-n" d="M18.3 25.2q1.7.9 3.4 0" fill="none" stroke="#b5645d" stroke-width=".9" stroke-linecap="round"/>
+<path class="m-g" d="M17.8 24.6q2.2 2.6 4.4 0z" fill="#c9605a"/>
+<path class="m-h" d="M18.4 25.8q1.6-1.1 3.2 0" fill="none" stroke="#b5645d" stroke-width=".9" stroke-linecap="round"/>
+<path d="M10.2 19.5C10.2 11 14.5 7.5 20 7.5S29.8 11 29.8 19.5" fill="none" stroke="#20262e" stroke-width="1.5"/>
+<rect x="8.6" y="17.6" width="3" height="5.2" rx="1.2" fill="#20262e"/><rect x="28.4" y="17.6" width="3" height="5.2" rx="1.2" fill="#20262e"/>
+<path d="M10 22.5c0 3.5 2.5 5 6 5.2" fill="none" stroke="#20262e" stroke-width="1"/><circle cx="16.4" cy="27.7" r="1" fill="#20262e"/>
+</g></svg></div><div><div class="who" id="opWho">戦況オペレーター 早瀬</div><div class="msg" id="opMsg"></div></div></div>
     <div class="pchip" id="pchip"><span>一時停止中（指示は出せます）</span><button id="resume">再開</button></div>
   </div>
 
@@ -277,6 +306,7 @@ button{font:inherit;color:inherit;cursor:pointer}
       </div>
     </div>
     <div class="sec unitsec"><div class="units" id="units"></div></div>
+    <div class="sec dmgsec"><p class="lbl">被害状況</p><div class="dmgs" id="dmgs"></div></div>
     <div class="sec logsec"><div class="log" id="log"></div></div>
   </aside>
 </div>
@@ -287,6 +317,8 @@ button{font:inherit;color:inherit;cursor:pointer}
     <h1>怪獣迎撃作戦</h1>
     <p class="sub">実在の街に巨大怪獣が上陸。部隊に作戦を指示し、防衛目標を守り抜け。</p>
     <div class="stages" id="stages"></div>
+    <div class="place"><input id="placeQ" type="search" placeholder="好きな場所で戦う（住所・駅名・ランドマーク）" autocomplete="off"><button id="placeGo">検索</button></div>
+    <div class="placeRes" id="placeRes"></div>
     <div class="how">
       部隊は<b>AIが自動で戦闘</b>します。あなたは作戦マップで<b>指示</b>を出すだけ。<br>
       <b>自動</b>…AIにおまかせ（危なくなれば下がる）　<b>突撃</b>…距離を詰めて攻め続ける<br>
@@ -809,16 +841,6 @@ function makeWindowTex() {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
-function ruinMat(m) {
-  // aDead=1 の頂点は高さ4mまで潰して瓦礫色に。根元をわずかに暗くして接地感を出す
-  m.onBeforeCompile = s => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aDead;\nvarying float vDead;\nvarying float vH;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDead = aDead;\ntransformed.y = mix(transformed.y, min(transformed.y, 4.0), aDead);\nvH = transformed.y;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vDead;\nvarying float vH;')
-      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= mix(.7, 1.0, clamp(vH / 24.0, 0.0, 1.0));\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(.25,.21,.19), vDead);');
-  };
-  return m;
-}
 const cityGroup = new THREE.Group(); scene.add(cityGroup);
 const winTex = makeWindowTex();
 const wallMat = ruinMat(new THREE.MeshLambertMaterial({ map: winTex, vertexColors: true, side: THREE.DoubleSide }));
@@ -859,7 +881,7 @@ function buildCity() {
     for (const [x, y] of pts) { rp.push(x, hh, -y); rn.push(0, 1, 0); rc.push(rcol, rcol, rcol * 1.03); }
     for (const t of tri) ri.push(rv + t[0], rv + t[1], rv + t[2]);
     rv += pts.length;
-    b.ruined = false;
+    b.ruined = false; b.dmg = false;
   }
   const mk = (pos, nor, col, idx, uv, matl) => {
     const g = new THREE.BufferGeometry();
@@ -872,18 +894,130 @@ function buildCity() {
     const m = new THREE.Mesh(g, matl); m.frustumCulled = false; cityGroup.add(m); return g;
   };
   wallGeo = mk(wp, wn, wc, wi, wu, wallMat); roofGeo = mk(rp, rn, rc, ri, null, roofMat);
-  cityDirty = false;
+  cityDirty = false; rubReset();
 }
-// 見た目だけ瓦礫にする（判定の b.dead は kill() が持つ）
-function ruin(b) {
-  if (!wallGeo || b.ruined) return; b.ruined = true;
-  if (b.wv) wallGeo.attributes.aDead.array.fill(1, b.wv[0], b.wv[0] + b.wv[1]);
-  if (b.rv) roofGeo.attributes.aDead.array.fill(1, b.rv[0], b.rv[0] + b.rv[1]);
+/* ===== 建物の破壊表現（見た目だけ。判定は kill() / blds 側）
+   ・えぐり取り：怪獣の体・熱線が通った場所を「カプセル形」でくり抜く（シェーダーで描かない）。中は暗い空洞に見える
+   ・倒壊：判定で壊れた建物は数秒かけて真下へ崩れ、がれきの山と土煙を残す
+   ・がれき：くり抜かれた場所から破片が飛び散り、地面に落ちて残る */
+const CAP_MAX = 64;
+const CAP = { a: [], n: 0, list: [] };
+for (let i = 0; i < CAP_MAX * 2; i++) CAP.a.push(new THREE.Vector4(0, -9999, 0, 0));
+const capUniform = { value: CAP.a }, capN = { value: 0 };
+function ruinMat(m) {
+  m.onBeforeCompile = s => {
+    s.uniforms.uCap = capUniform; s.uniforms.uCapN = capN;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aDead;\nvarying float vDead;\nvarying float vH;\nvarying vec3 vP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDead = aDead;\ntransformed.y = mix(transformed.y, min(transformed.y, 4.0), aDead);\nvH = transformed.y;\nvP = transformed;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+varying float vDead;
+varying float vH;
+varying vec3 vP;
+uniform vec4 uCap[${CAP_MAX * 2}];
+uniform int uCapN;
+float capD(vec3 p, vec3 a, vec3 b) { vec3 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-4), 0.0, 1.0); return length(pa - ba * h); }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+float burn = 0.0;
+for (int i = 0; i < ${CAP_MAX}; i++) {
+  if (i >= uCapN) break;
+  vec4 A = uCap[i * 2], Bc = uCap[i * 2 + 1];
+  float d = capD(vP, A.xyz, Bc.xyz) - A.w;
+  if (d < 0.0) discard;
+  burn = max(burn, 1.0 - clamp(d / 3.5, 0.0, 1.0));
+}
+diffuseColor.rgb *= mix(.7, 1.0, clamp(vH / 24.0, 0.0, 1.0));
+if (!gl_FrontFacing) diffuseColor.rgb *= .22;
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.16,.13,.11), burn * .85);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.25,.21,.19), vDead);`);
+  };
+  return m;
+}
+// カプセル（a→b、半径 r）でくり抜く。x,y は地図の座標（m）、z は高さ（m）
+function carve(ax, ay, az, bx, by, bz, r) {
+  if (!game || game.headless || !wallGeo) return;
+  if (CAP.list.length >= CAP_MAX) {
+    // 古い穴はシェーダーから外れるので、その範囲の建物は倒壊扱いにして穴が「ふさがる」のを防ぐ
+    const old = CAP.list.shift();
+    for (const b of nearBlds((old[0] + old[3]) / 2, (old[1] + old[4]) / 2, old[6] + Math.hypot(old[3] - old[0], old[4] - old[1]) / 2)) if (b.dmg && !b.ruined) ruin(b, true);
+  }
+  CAP.list.push([ax, ay, az, bx, by, bz, r]);
+  CAP.list.forEach((c, i) => { CAP.a[i * 2].set(c[0], c[2], -c[1], c[6]); CAP.a[i * 2 + 1].set(c[3], c[5], -c[4], 0); });
+  capN.value = CAP.list.length;
+  // 当たった建物：根元がえぐられた建物は崩す、かすめただけなら穴のまま（損傷）
+  const mx = (ax + bx) / 2, my = (ay + by) / 2, half = Math.hypot(bx - ax, by - ay) / 2;
+  for (const b of nearBlds(mx, my, half + r)) {
+    if (b.ruined) continue;
+    const t = clamp(((b.x - ax) * (bx - ax) + (b.y - ay) * (by - ay)) / Math.max(1, (bx - ax) ** 2 + (by - ay) ** 2), 0, 1);
+    const px = ax + (bx - ax) * t, py = ay + (by - ay) * t, pz = az + (bz - az) * t, d = Math.hypot(b.x - px, b.y - py);
+    if (d > r + b.r) continue;
+    if (pz - r > b.h) continue;                          // 建物より上を通った
+    b.dmg = true;
+    if (d < r * .8 && pz - r < b.h * .55) ruin(b);       // 根元から芯をえぐられた → 倒壊
+    else debris(clamp(b.x + (px - b.x) * .5, -1e4, 1e4), b.y + (py - b.y) * .5, Math.min(b.h, Math.max(4, pz)), Math.min(10, 3 + r / 6), b);
+  }
+}
+/* がれき：インスタンスで描く破片。飛び散って地面に落ち、そのまま残る */
+const RUB_MAX = 900;
+const rubMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xffffff }), RUB_MAX);
+rubMesh.frustumCulled = false; rubMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(rubMesh);
+const RUB = { next: 0, fly: [] };
+const RUB_COL = [0x9a958c, 0x7f7a72, 0xb3ada2, 0x6b665f, 0x8c8477, 0x5a5650];
+function rubReset() { for (let i = 0; i < RUB_MAX; i++) { rubMesh.setMatrixAt(i, ZERO_M); rubMesh.setColorAt(i, new THREE.Color(RUB_COL[i % RUB_COL.length])); } rubMesh.instanceMatrix.needsUpdate = true; rubMesh.instanceColor.needsUpdate = true; RUB.fly = []; RUB.next = 0; CAP.list = []; capN.value = 0; collapsing.length = 0; }
+function debris(x, y, z, n, b) {
+  if (!game || game.headless) return;
+  n = Math.round(n * (LITE ? .5 : NARROW() ? .7 : 1));
+  for (let i = 0; i < n; i++) {
+    const s = .8 + Math.random() * (b && b.h > 40 ? 3.2 : 2), a = Math.random() * Math.PI * 2, sp = 4 + Math.random() * 10;
+    RUB.fly.push({ i: RUB.next, x, y, z, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: 2 + Math.random() * 6, s, rx: Math.random() * 6, ry: Math.random() * 6, w: (Math.random() - .5) * 8 });
+    RUB.next = (RUB.next + 1) % RUB_MAX;
+  }
+}
+// 建物の足もとにがれきの山を積む（倒壊のとき）
+function rubblePile(b) {
+  const n = Math.min(26, Math.round(4 + b.r * .5 + b.h / 12) * (LITE ? .5 : 1));
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * b.r * 1.1, s = 1.5 + Math.random() * Math.min(6, 1 + b.h / 15);
+    RUB.fly.push({ i: RUB.next, x: b.x + Math.cos(a) * rr, y: b.y + Math.sin(a) * rr, z: Math.min(b.h, 10 + Math.random() * b.h * .6), vx: Math.cos(a) * 2, vy: Math.sin(a) * 2, vz: 0, s, rx: Math.random() * 6, ry: Math.random() * 6, w: (Math.random() - .5) * 4 });
+    RUB.next = (RUB.next + 1) % RUB_MAX;
+  }
+}
+const collapsing = [];
+// 見た目だけ倒壊させる（判定の b.dead は kill() が持つ）。quick は即座に
+function ruin(b, quick) {
+  if (!wallGeo || b.ruined) return; b.ruined = true; b.dmg = true;
+  if (quick || !game || game.headless) { setDeadRange(b, 1); return; }
+  collapsing.push({ b, t0: performance.now(), dur: 1200 + Math.min(1600, b.h * 14) });
+  smoke(V(b.x, b.y, Math.min(b.h, 40) * .5), Math.min(5, 1 + Math.round(b.h / 25)), b.r * 1.6, 40, 0x9c9384);
+  rubblePile(b);
+}
+function setDeadRange(b, v) {
+  if (b.wv) wallGeo.attributes.aDead.array.fill(v, b.wv[0], b.wv[0] + b.wv[1]);
+  if (b.rv) roofGeo.attributes.aDead.array.fill(v, b.rv[0], b.rv[0] + b.rv[1]);
   cityDirty = true;
 }
+let lastCT = performance.now();
+const _rm = new THREE.Matrix4(), _rq = new THREE.Quaternion(), _re = new THREE.Euler(), _rp = new THREE.Vector3(), _rs = new THREE.Vector3();
 function cityTick() {
-  if (!cityDirty || !wallGeo) return;
-  wallGeo.attributes.aDead.needsUpdate = true; roofGeo.attributes.aDead.needsUpdate = true; cityDirty = false;
+  const now = performance.now(), dt = Math.min(.05, (now - lastCT) / 1000) * (typeof tScale === 'number' ? tScale : 1); lastCT = now;
+  if (wallGeo) {
+    for (let i = collapsing.length - 1; i >= 0; i--) {
+      const c = collapsing[i], p = Math.min(1, (now - c.t0) / c.dur), e = p * p;   // 加速しながら崩れる
+      setDeadRange(c.b, e);
+      if (p >= 1) collapsing.splice(i, 1);
+    }
+    if (cityDirty) { wallGeo.attributes.aDead.needsUpdate = true; roofGeo.attributes.aDead.needsUpdate = true; cityDirty = false; }
+  }
+  if (RUB.fly.length) {
+    for (let i = RUB.fly.length - 1; i >= 0; i--) {
+      const r = RUB.fly[i];
+      r.vz -= 22 * dt; r.x += r.vx * dt; r.y += r.vy * dt; r.z += r.vz * dt; r.rx += r.w * dt; r.ry += r.w * .7 * dt;
+      let landed = false; if (r.z <= r.s * .35) { r.z = r.s * .35; landed = true; }
+      _re.set(r.rx, r.ry, 0); _rq.setFromEuler(_re); _rp.set(r.x, r.z, -r.y); _rs.set(r.s, r.s * .6, r.s * .9);
+      rubMesh.setMatrixAt(r.i, _rm.compose(_rp, _rq, _rs));
+      if (landed) RUB.fly.splice(i, 1);
+    }
+    rubMesh.instanceMatrix.needsUpdate = true;
+  }
 }
 
 /* ===== 民間人：車・人（道路網に沿って動く）と列車 =====
@@ -979,7 +1113,7 @@ function civNear(x, y, r, fn) {
   const x0 = Math.floor((x - r) / 20), x1 = Math.floor((x + r) / 20), y0 = Math.floor((y - r) / 20), y1 = Math.floor((y + r) / 20);
   for (let i = x0; i <= x1; i++) for (let j = y0; j <= y1; j++) { const a = CIV.hash.get(i + ',' + j); if (a) for (const c of a) fn(c); }
 }
-function civKill(c) { if (c.dead || c.gone) return; c.dead = true; game.civ.lost += c.kind === 'ppl' ? 1 : 2; }
+function civKill(c) { if (c.dead || c.gone) return; c.dead = true; game.civ.lost += c.kind === 'ppl' ? 1 : 2; game.civ[c.kind] = (game.civ[c.kind] || 0) + 1; }
 function civStep(dt) {
   if (!game.civ || !game.civ.total) return;
   const k = game.k, fire = k.state === 'fire' && k.beam ? k.beam : null, stompR = K.stompR + 6;
@@ -1451,6 +1585,7 @@ function kaijuAI(dt) {
   if (d0 > 1) { k.fx = -k.x / d0; k.fy = -k.y / d0; }
   moveToward(k, 0, 0, sp, dt);
   k.walk = (k.walk || 0) + dt * sp;
+  if (!game.headless) { k.cvAcc = (k.cvAcc || 0) + sp * dt; if (k.cvAcc > 34) { k.cvAcc = 0; const px = k.cvX ?? k.x - k.fx * 30, py = k.cvY ?? k.y - k.fy * 30; carve(px, py, 18, k.x, k.y, 18, 24); carve(px, py, 78, k.x, k.y, 78, 27); k.cvX = k.x; k.cvY = k.y; } }   // 体が通った場所をえぐる（見た目）
   for (const b of nearBlds(k.x, k.y, K.stompR)) if (!b.dead && Math.hypot(b.x - k.x, b.y - k.y) < K.stompR + b.r * .5) { if (kill(b) && !game.headless) smoke(V(b.x, b.y, 10), 2); }
   if (Math.hypot(k.x, k.y) < 30) return endGame(false, '防衛目標が破壊された');
   if (k.tailT <= 0) {
@@ -1532,6 +1667,7 @@ function fireBeam() {
   if (hitNow.length) logMsg(`熱線が${hitNow.length}部隊に直撃！`);
   if (game.headless) return;
   const fin = bm.kind === 'final';
+  rays.forEach((r, j) => { if (bm.kind === 'sweep' && j % 2) return; const ex = bm.x + r.dx * r.len, ey = bm.y + r.dy * r.len; carve(k.x + r.dx * 20, k.y + r.dy * 20, 125, ex, ey, 18, fin ? 30 : bm.kind === 'sweep' ? 9 : 13); });
   flash(fin ? .5 : .25);
   shake(fin ? 11 : 4, fin ? 700 : 300); sfx('fire', bm.kind);
   boom(V(k.x, k.y, 130), fin ? 34 : 18, 0xffffff);
@@ -1713,6 +1849,10 @@ function drawTac() {
     if (u.dead) continue;
     const [x, y] = P(u.x, u.y);
     if (isSel(u)) { ctx.strokeStyle = '#ffc533'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 10, 0, 7); ctx.stroke(); }
+    // 向き：地上部隊は砲を向けている方向、戦闘機は飛んでいる方向
+    { const f = !TYPES[u.type].fly && u.face ? u.face : [u.vx || 0, u.vy || 0], fl = Math.hypot(f[0], f[1]);
+      if (fl > .01) { const ux = f[0] / fl, uy = -f[1] / fl; ctx.strokeStyle = TYPES[u.type].fly ? '#9fd4ff' : '#3aa0ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + ux * 7, y + uy * 7); ctx.lineTo(x + ux * 15, y + uy * 15); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x + ux * 17, y + uy * 17); ctx.lineTo(x + ux * 12 - uy * 3.5, y + uy * 12 + ux * 3.5); ctx.lineTo(x + ux * 12 + uy * 3.5, y + uy * 12 - ux * 3.5); ctx.closePath(); ctx.fillStyle = ctx.strokeStyle; ctx.fill(); } }
     ctx.fillStyle = TYPES[u.type].fly ? '#9fd4ff' : '#3aa0ff'; ctx.fillText(ICON[u.type], x, y);
     ctx.fillStyle = '#000'; ctx.fillRect(x - 9, y + 9, 18, 3);
     ctx.fillStyle = '#34c759'; ctx.fillRect(x - 9, y + 9, 18 * Math.max(0, u.hp / TYPES[u.type].hp), 3);
@@ -1725,6 +1865,15 @@ function drawTac() {
     ctx.textAlign = 'center';
   }
   ctx.textBaseline = 'alphabetic';
+  // 方位記号（作戦マップは北が上）と、3D画面のカメラが向いている方向
+  { const cx0 = W - 20, cy0 = W - 22;
+    ctx.fillStyle = 'rgba(8,10,13,.8)'; ctx.beginPath(); ctx.arc(cx0, cy0, 15, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ff6b60'; ctx.beginPath(); ctx.moveTo(cx0, cy0 - 12); ctx.lineTo(cx0 - 5, cy0); ctx.lineTo(cx0 + 5, cy0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#c9ced6'; ctx.beginPath(); ctx.moveTo(cx0, cy0 + 12); ctx.lineTo(cx0 - 5, cy0); ctx.lineTo(cx0 + 5, cy0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = '700 10px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillText('N', cx0, cy0 - 15 < 8 ? 8 : cy0 - 15);
+    const cc = lngLatToXY(map.getCenter()), br = map.getBearing() * Math.PI / 180, [qx, qy] = P(cc[0], cc[1]);
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(qx, qy); ctx.lineTo(qx + Math.sin(br) * 22, qy - Math.cos(br) * 22); ctx.stroke();
+    ctx.beginPath(); ctx.arc(qx, qy, 3, 0, 7); ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fill(); }
   const b = map.getBounds(), pts = [b.getNorthWest(), b.getNorthEast(), b.getSouthEast(), b.getSouthWest()].map(ll => P(...lngLatToXY(ll)));
   ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1; ctx.beginPath(); pts.forEach(([x, y], n) => n ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.stroke();
 }
@@ -1882,6 +2031,14 @@ $('#units').addEventListener('click', e => {
   selUnit = u; pendingMove = false; setGroupUI(); hint(`${u.name}を選択中（${ORDERS[u.order]}）`);
 });
 let uiT = 0;
+function damageStats() {
+  let col = 0, dmg = 0, cost = 0;
+  for (const b of blds) { const fl = Math.max(1, b.h / 3.6); if (b.dead || b.ruined) { col++; cost += b.area * fl * .3; } else if (b.dmg) { dmg++; cost += b.area * fl * .3 * .2; } }   // 再建費 約30万円/㎡ として推定（百万円）
+  let derail = 0; for (const t of life.trains) derail += t.tilt.filter(Boolean).length;
+  const c = game.civ || {};
+  return { col, dmg, cost: cost / 100, ppl: c.ppl || 0, car: c.car || 0, bus: c.bus || 0, derail, evac: c.total ? Math.round(c.saved / c.total * 100) : 0, lost: game.lost, units: game.units.filter(u => !u.temp).length };
+}
+const yen = oku => oku >= 10000 ? (oku / 10000).toFixed(1) + '兆円' : Math.round(oku).toLocaleString() + '億円';
 function uiTick() {
   const now = performance.now(); if (now - uiT < 200) return; uiT = now;
   const k = game.k;
@@ -1893,6 +2050,8 @@ function uiTick() {
   $('#kTurn').style.width = (run ? Math.min(100, k.backAcc / K.turnAt * 100) : 0) + '%';
   $('#kTurnTxt').textContent = run ? `${Math.round(Math.min(k.backAcc, K.turnAt))} / ${K.turnAt}` : '';
   $('#dmg').textContent = Math.round(deadArea / totalArea * 100) + '%';
+  { const d = damageStats();
+    $('#dmgs').innerHTML = `<dt>建物</dt><dd>倒壊 <b>${d.col}</b>棟・損傷 ${d.dmg}棟</dd><dt>推定被害額</dt><dd>約 <b>${yen(d.cost)}</b></dd><dt>民間人</dt><dd>逃げ遅れ <b>${d.ppl}</b>人・避難 ${d.evac}%</dd><dt>車両</dt><dd>大破 <b>${d.car}</b>台・バス ${d.bus}台</dd><dt>鉄道</dt><dd>脱線 <b>${d.derail}</b>両</dd><dt>防衛隊</dt><dd>損失 <b>${d.lost}</b> / ${d.units}部隊</dd>`; }
   $('#evr').textContent = game.civ && game.civ.total ? `避難 ${Math.round(game.civ.saved / game.civ.total * 100)}%` : '';
   $('#pchip').classList.toggle('on', run && speed === 0 && $('#brief').hidden && !game.deploy);
   $('#pchip').classList.toggle('autop', !!game.autoPaused);
@@ -1989,7 +2148,7 @@ ${beamLine()}
 <b>今回の条件</b> ${esc(game.cond.name)}（${esc(game.cond.desc)}）
 <b>得点</b> ${Math.round(sc.s)}（減点：${pen}${sc.bonus ? `／加点：見切り${game.mikiri}回 +${sc.bonus}` : ''}）
 <b>支援要請</b> ${supLine()}
-<b>民間人</b> ${game.civ && game.civ.total ? `避難完了 ${Math.round(game.civ.saved / game.civ.total * 100)}%（逃げ遅れ ${game.civ.lost}人）※得点には含みません` : '—'}
+<b>被害状況</b> ${(d => `建物 倒壊${d.col}棟・損傷${d.dmg}棟／推定被害額 約${yen(d.cost)}／逃げ遅れ${d.ppl}人・車両${d.car + d.bus}台・列車${d.derail}両（避難${d.evac}%）※民間の被害は得点に含みません`)(damageStats())}
 ${next}
 <b>次の一手</b> ${esc(nextTip(true))}`, saveBest(sc.rank, sc.t, Math.round(sc.s)));
   } else {
@@ -2004,7 +2163,7 @@ ${next}
 <b>怪獣の残り体力</b> ${Math.max(0, Math.round(game.k.hp))}　<b>都市被害</b> ${sc.dmg}%
 ${beamLine()}
 <b>今回の条件</b> ${esc(game.cond.name)}（${esc(game.cond.desc)}）
-<b>民間人</b> ${game.civ && game.civ.total ? `避難完了 ${Math.round(game.civ.saved / game.civ.total * 100)}%（逃げ遅れ ${game.civ.lost}人）※得点には含みません` : '—'}
+<b>被害状況</b> ${(d => `建物 倒壊${d.col}棟・損傷${d.dmg}棟／推定被害額 約${yen(d.cost)}／逃げ遅れ${d.ppl}人・車両${d.car + d.bus}台・列車${d.derail}両（避難${d.evac}%）※民間の被害は得点に含みません`)(damageStats())}
 <b>次の一手</b> ${esc(nextTip(false))}`, '');
   }
 }
@@ -2085,8 +2244,26 @@ $('#again').onclick = () => { $('#result').hidden = true; $('#brief').hidden = t
 $('#stages').innerHTML = STAGES.map((s, n) => `<button data-n="${n}" class="${n ? '' : 'on'}">${esc(s.name)}</button>`).join('');
 $('#stages').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  stage = STAGES[+b.dataset.n]; document.querySelectorAll('#stages button').forEach(x => x.classList.toggle('on', x === b));
+  stage = STAGES[+b.dataset.n]; document.querySelectorAll('#stages button').forEach(x => x.classList.toggle('on', x === b)); $('#placeRes').innerHTML = '';
 });
+async function placeSearch() {
+  const q = $('#placeQ').value.trim(); if (!q) return;
+  const box = $('#placeRes'); box.innerHTML = '<div class="none">検索中…</div>';
+  try {
+    const r = await fetch('https://msearch.gsi.go.jp/address-search/AddressSearch?q=' + encodeURIComponent(q));
+    const hits = (await r.json()).slice(0, 8);
+    box.innerHTML = hits.length ? hits.map((x, n) => `<button data-n="${n}">${esc(x.properties.title)}</button>`).join('') : '<div class="none">見つかりませんでした。住所や駅名で試してください</div>';
+    box.onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      const x = hits[+b.dataset.n], name = x.properties.title.replace(/^(東京都|北海道|(京都|大阪)府|.{2,3}県)/, '');
+      stage = { name: name.length > 14 ? name.slice(0, 14) + '…' : name, c: x.geometry.coordinates };
+      document.querySelectorAll('#stages button').forEach(s => s.classList.remove('on'));
+      box.innerHTML = `<div class="none">防衛目標：<b style="color:var(--gold)">${esc(x.properties.title)}</b>　この場所で出撃します</div>`;
+    };
+  } catch (e) { box.innerHTML = '<div class="none">検索できませんでした（通信を確認してください）</div>'; }
+}
+$('#placeGo').onclick = placeSearch;
+$('#placeQ').addEventListener('keydown', e => { if (e.key === 'Enter') placeSearch(); });
 let ready = false;
 let PHOTO = (() => { try { return localStorage.getItem('kaiju-photo') !== '0'; } catch { return true; } })();
 function setPhoto(on) {
@@ -2101,8 +2278,8 @@ $('#photoBtn').classList.toggle('on', PHOTO);
 $('#photoBtn').onclick = () => { setPhoto(!PHOTO); hint(PHOTO ? '地面を航空写真にしました' : '地面を地図にしました（軽くなります）'); };
 map.on('load', () => {
   for (const l of map.getStyle().layers) if (l.type === 'fill-extrusion' || l.id === 'building') map.setLayoutProperty(l.id, 'visibility', 'none');
-  // 道路番号の標識・道路名・施設アイコン・番地などは消し、地名（町名・駅周辺の地区名）だけ残す
-  for (const l of map.getStyle().layers) if (l.type === 'symbol' && l['source-layer'] !== 'place') map.setLayoutProperty(l.id, 'visibility', 'none');
+  // 地図の文字（地名・道路番号・施設アイコンなど）はすべて消す
+  for (const l of map.getStyle().layers) if (l.type === 'symbol') map.setLayoutProperty(l.id, 'visibility', 'none');
   if (!MOCK) {
     const firstSym = map.getStyle().layers.find(l => l.type !== 'background')?.id;   // 背景のすぐ上に敷く
     map.addSource('photo', { type: 'raster', tiles: ['https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg'], tileSize: 256, maxzoom: 18,
@@ -2264,7 +2441,7 @@ if (MOCK || QS.has('debug')) {
     K, KB, CONDS, cond: null, TYPES, get game() { return game; }, start,
     order: (o, type = 'all') => order(o, game.units.filter(u => !u.dead && (type === 'all' || u.type === type)), GLABEL[type] || type),
     move: (x, y, type = 'all') => issueMove(x, y, game.units.filter(u => !u.dead && (type === 'all' || u.type === type)), GLABEL[type] || type),
-    setSpeed: s => setSpeedUI(s), xy2ll: (x, y) => xyToLngLat(x, y), evac: (x, y) => evacAt(x, y), tip: w => nextTip(w), shake, sfx, SND, map, fxs: { dust, collapseNear, fireball, smoke, flash, V }, dodge: () => dodgeInBeam(), banner: () => bannerAction(), support: (kd, x, y) => supportCall(kd, x, y), reseed: n => { seed = n; }, lite: on => { if (on !== undefined) { LITE = !!on; liteLock = true; } return LITE; },
+    setSpeed: s => setSpeedUI(s), xy2ll: (x, y) => xyToLngLat(x, y), evac: (x, y) => evacAt(x, y), tip: w => nextTip(w), shake, sfx, SND, map, op: (t, p, tone) => op(t, p, tone), fxs: { carve, dust, collapseNear, fireball, smoke, flash, V }, dodge: () => dodgeInBeam(), banner: () => bannerAction(), support: (kd, x, y) => supportCall(kd, x, y), reseed: n => { seed = n; }, lite: on => { if (on !== undefined) { LITE = !!on; liteLock = true; } return LITE; },
     sim(policy, maxSec = 600) {
       simBuilding = true; newGame(); simBuilding = false; game.headless = true;
       const api = { order: this.order, move: this.move, dodge: this.dodge, banner: this.banner, support: this.support, game };
