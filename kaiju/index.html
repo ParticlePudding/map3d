@@ -85,6 +85,34 @@ button{font:inherit;color:inherit;cursor:pointer}
 .rain{position:absolute;inset:0;z-index:2;pointer-events:none;display:none;background:linear-gradient(rgba(16,24,38,.36),rgba(16,24,38,.24)),repeating-linear-gradient(105deg,rgba(210,225,255,0) 0 7px,rgba(220,232,255,.5) 7px 8.5px,rgba(210,225,255,0) 8.5px 23px);background-size:100% 100%,180px 180px;animation:rain .35s linear infinite}
 .rain.on{display:block}
 @keyframes rain{to{background-position:0 0,-48px 180px}}
+/* 戦況オペレーター */
+.op{position:absolute;left:10px;bottom:14px;z-index:4;display:flex;gap:8px;align-items:flex-start;max-width:min(440px,62%);background:rgba(10,14,20,.9);border:1px solid #2f6f9f;border-radius:10px;padding:8px 10px;opacity:0;transform:translateY(6px);transition:opacity .25s,transform .25s;pointer-events:none}
+.op.on{opacity:1;transform:none}
+.op .av{flex:none;width:34px;height:34px;border-radius:50%;background:linear-gradient(160deg,#2f6f9f,#173a55);display:grid;place-items:center;font-weight:700;color:#e8f4ff;font-size:15px;border:1px solid #7fc4ff}
+.op .who{font-size:11px;color:#7fc4ff;font-weight:700;letter-spacing:.02em}
+.op .msg{font-size:13.5px;line-height:1.45;color:#f4f8fc}
+.op.hi{border-color:var(--red)}.op.hi .who{color:#ff8a80}
+.op.good{border-color:var(--green)}.op.good .who{color:#7dffb0}
+@media(max-width:900px){
+  .op{bottom:8px;left:8px;max-width:calc(100% - 16px);padding:6px 8px;gap:6px}.op .av{width:26px;height:26px;font-size:12px}.op .who{font-size:10px}.op .msg{font-size:12px;line-height:1.4}
+  .view:has(.pchip.on) .op{bottom:50px}
+  .dep{padding:8px 10px}.dep p{display:none}.dep .lbl{margin:0 0 6px}
+  .dep .row{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.dep .row .tb{padding:0 2px;font-size:11.5px;min-height:36px}
+  .dep .go{min-height:40px;font-size:15px;margin-top:6px}
+  .side.deploying .supsec,.side.deploying .logsec{display:none}
+}
+/* 敵情報・配置 */
+.intel{border:1px solid #2f6f9f;border-radius:10px;padding:8px 12px;margin:0 0 10px;background:rgba(47,111,159,.12)}
+.intel h3{margin:0 0 4px;font-size:13px;color:#7fc4ff}
+.intel div{font-size:12.5px}
+.intel b{color:var(--ink)}
+.dep{display:none;border:1px solid var(--gold);background:rgba(255,197,51,.08)}
+.dep.on{display:block}
+.dep .lbl{color:var(--gold);font-weight:700;font-size:12px}
+.dep p{margin:0 0 6px;font-size:12px;color:var(--sub)}
+.dep .row{flex-wrap:wrap}
+.dep .go{min-height:44px;font-size:16px;margin-top:6px}
+.side.deploying .supsec,.side.deploying #speed{opacity:.35;pointer-events:none}
 @media (prefers-reduced-motion:reduce){.rain{animation:none}}
 .cond.tap{pointer-events:auto;cursor:pointer;border:0;font:inherit;font-size:11px;font-weight:700;line-height:1.5}
 .cond.tap::after{content:"？";display:inline-block;margin-left:4px;width:14px;height:14px;line-height:14px;border-radius:50%;background:#fff;color:#5e5ce6;font-size:10px;text-align:center;vertical-align:1px}
@@ -184,6 +212,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div class="rain" id="rain"></div>
     <div class="flash" id="flash"></div>
     <div class="skipchip" id="skipchip">タップで結果へ</div>
+    <div class="op" id="op"><div class="av">早</div><div><div class="who" id="opWho">戦況オペレーター 早瀬</div><div class="msg" id="opMsg"></div></div></div>
     <div class="pchip" id="pchip"><span>一時停止中（指示は出せます）</span><button id="resume">再開</button></div>
   </div>
 
@@ -197,6 +226,17 @@ button{font:inherit;color:inherit;cursor:pointer}
       </div>
       <button class="tb on" id="follow" title="自動カメラ（3D画面を自分で動かすと切れます）">追尾</button>
       <button class="tb" id="snd" title="効果音のオン/オフ">音</button>
+    </div>
+    <div class="sec dep" id="dep">
+      <p class="lbl">部隊配置：部隊を選んで黄色い円の内側をタップ（時間停止中）</p>
+      <p>部隊を選んで、作戦マップか3D画面の<b>黄色い円の内側</b>をタップ。置いた部隊はその場で待ち伏せし、射程に入れば撃ちます。赤い点線は怪獣の予測進路。</p>
+      <div class="row">
+        <button class="tb" data-p="std">標準（自動）</button>
+        <button class="tb" data-p="flank">側面包囲</button>
+        <button class="tb" data-p="depth">後方縦深</button>
+        <button class="tb" data-p="ambush">待ち伏せ</button>
+      </div>
+      <button class="go" id="depGo">配置完了・作戦開始</button>
     </div>
     <div class="sec tacsec">
       <div class="tac" id="tac"><canvas id="tacCv"></canvas></div>
@@ -264,6 +304,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div class="box">
     <h2>作戦ブリーフィング</h2>
     <p class="kick" id="bKick"></p>
+    <div class="intel" id="bIntel"></div>
     <div class="ccard"><div class="cn"><span class="ci" id="bIcon"></span><span id="bName"></span></div><p id="bDesc"></p></div>
     <div class="bsec"><h3>支援要請（今回の条件での効果。回数限定）</h3><div id="bSup"></div></div>
     <div class="bsec"><h3>用語</h3>
@@ -399,7 +440,7 @@ const gameLayer = {
     camera.projectionMatrix = mm.multiply(l);
     renderer.resetState(); renderer.render(hlScene, camera); renderer.render(scene, camera);
     map.triggerRepaint();
-    if (game) { placeTags(); drawTac(); uiTick(); }
+    if (game) { placeTags(); drawTac(); uiTick(); opWatch(); opTick(); }
   }
 };
 
@@ -614,6 +655,7 @@ function noise(t, dur, vol, lp0, lp1, a = .005) {
   env(g, t, a, vol, dur); s.connect(f); f.connect(g); g.connect(SND.out); s.start(t, Math.random() * .5); s.stop(t + dur + .05);
 }
 const SFX = {
+  op: t => { tone('sine', 1320, 1320, t, .06, .05); tone('sine', 1760, 1760, t + .07, .06, .04); },
   warn: (t, kind) => { const f = { normal: 70, quick: 95, sweep: 60 }[kind] || 70; tone('sawtooth', f, f * 1.6, t, .9, .22, .15); tone('sine', f / 2, f * .8, t, 1, .3, .2); },
   final: (t, d) => { tone('sawtooth', 45, 180, t, d, .2, .8); tone('sine', 30, 90, t, d, .35, .8); noise(t, d, .08, 200, 1800, .8); },
   fire: (t, kind) => { const big = kind === 'final'; noise(t, big ? 1.6 : .8, big ? .9 : .5, 6000, 300); tone('sawtooth', big ? 400 : 700, 60, t, big ? 1.2 : .6, .25); if (big) tone('sine', 50, 25, t, 1.4, .8); },
@@ -784,6 +826,7 @@ function newGame(firstTime) {
     const T = TYPES[type], a = ang + (n - 3) * .6, r = (type === 'missile' ? 60 : 140) + rnd() * 50;
     const slot = { 戦車1: -1, 戦車2: 0, 戦車3: 1, ミサイル1: -.5, ミサイル2: .5 }[name] || 0;
     const u = { type, name, slot, hp: T.hp, x: Math.cos(a) * r, y: Math.sin(a) * r, order: 'auto', target: null, cd: rnd() * T.cd, dead: false, orbit: rnd() * 6.28, obj: makeUnit(type), h: T.fly ? 140 : 0 };
+    u.home = { x: u.x, y: u.y };
     world.add(u.obj); game.units.push(u);
     addTag(`<div class="bar"><i></i></div>`, () => u.dead ? null : { ll: xyToLngLat(u.x, u.y), up: T.fly ? 30 : 8 });
   });
@@ -795,6 +838,7 @@ function newGame(firstTime) {
   game.camBearing = (Math.atan2(k.x, k.y) * 180 / Math.PI) + 180; camEv = null; slowUntil = 0;
   if (!follow) map.easeTo({ center: xyToLngLat(k.x * .45, k.y * .45), zoom: 15.1, pitch: 55, bearing: game.camBearing, duration: 1500 });
   logMsg(`怪獣ザグルムが上陸！ 今回の条件：${cond.name}（${cond.desc}）`);
+  if (!game.headless) opReset();
   $('#kCond').textContent = cond.name;
   $('#rain').classList.toggle('on', cond.id === 'storm'); $('.side').classList.remove('autop');
   if (cond.id === 'armor') addArmor(k.obj);
@@ -913,8 +957,9 @@ function unitAI(u, dt) {
 }
 function hurt(u, dmg, why = '') {
   if (u.dead) return;
-  u.hp -= dmg; if (!game.headless) boom(V(u.x, u.y, u.h + 8), 12);
-  if (u.hp <= 0) { u.dead = true; u.why = why; u.dt = game.t; if (!u.temp) game.lost++; world.remove(u.obj); if (!game.headless) { smoke(V(u.x, u.y, u.h), 4); boom(V(u.x, u.y, u.h + 8), 26, 0xff9a3a); shake(2, 200); sfx('lost'); } logMsg(`${u.name}が撃破された`); renderUnits(); }
+  const before = u.hp; u.hp -= dmg; if (!game.headless) boom(V(u.x, u.y, u.h + 8), 12);
+  if (u.hp > 0 && before >= TYPES[u.type].hp * .5 && u.hp < TYPES[u.type].hp * .5) op(`${u.name}、損傷率50%を超えました！ ${why === 'beam' ? '熱線の直撃です' : why === 'tail' ? '尻尾にやられています、距離を' : why === 'bite' ? '噛みつかれました、高度を' : '後退を推奨します'}`, 1, 'hi');
+  if (u.hp <= 0) { u.dead = true; u.why = why; u.dt = game.t; if (!u.temp) game.lost++; world.remove(u.obj); if (!game.headless) { smoke(V(u.x, u.y, u.h), 4); boom(V(u.x, u.y, u.h + 8), 26, 0xff9a3a); shake(2, 200); sfx('lost'); } logMsg(`${u.name}が撃破された`); op(`${u.name}、応答なし…撃破されました。残存${game.units.filter(x => !x.dead).length}部隊`, 2, 'hi'); renderUnits(); }
 }
 // 熱線を作る。kind: normal（直線・赤）/ quick（振り向き・橙）/ sweep（薙ぎ払い・紫の扇）/ final（大熱線・黄）
 function mkBeam(kind, dx, dy, len) {
@@ -935,6 +980,7 @@ function startCharge(bm, msg) {
   for (const u of game.units) u.mkSlack = null;
   logMsg(msg);
   if (game.headless) return;
+  op({ normal: `熱線の予兆！ 帯の中に${bm.threat.length}部隊います、退避を！`, quick: '振り向きます！ 背後の部隊が狙われています', sweep: '薙ぎ払い熱線、来ます！ ビル陰か遠くへ！', final: '大熱線の溜めを確認！ 全軍で攻撃を集中して阻止してください！' }[bm.kind], 2, 'hi');
   if (bm.kind === 'final') sfx('final', bm.full); else sfx('warn', bm.kind);
   if (game.bk.normal === 1 && bm.kind === 'normal' && speed > 0 && !endsSeen) { if (speed > 1) game.resumeSpeed = speed; setSpeedUI(0); game.autoPaused = true; $('.side').classList.add('autop'); hint('一時停止中：赤いボタン「帯の中を退避」で再開'); if (!MOBUI.matches) showBanner('熱線の前ぶれ！', '赤いボタンで帯の中の部隊が逃げる。ギリギリまで待つと攻撃を続けられて得（見切り）', 7000, 'low'); }
   else if (speed > 1) { game.resumeSpeed = speed; setSpeedUI(1); hint('予兆の間だけ等速にします'); }
@@ -962,7 +1008,7 @@ function kaijuAI(dt) {
     k.chargeT -= dt;
     if (k.beam.kind === 'final' && k.finalAcc >= K.finalBreak) {
       k.beam = null; endTempOrders(); game.finalBlocked++; afterBeam(); k.finalT = K.finalCd;
-      k.state = 'stagger'; k.stagBomb = false; k.stagT = K.finalStagger; logMsg('大熱線を阻止！ ザグルムが大きくよろめいた');
+      k.state = 'stagger'; k.stagBomb = false; k.stagT = K.finalStagger; logMsg('大熱線を阻止！ ザグルムが大きくよろめいた'); op('大熱線、阻止成功！ 大きくよろめいています、畳みかけて！', 2, 'good');
       if (!game.headless) { showBanner('阻止成功！', '大硬直：突撃で一気に攻めろ'); hint('大硬直中！ 突撃で攻め時'); const c = V(k.x, k.y, 90); rays(c); ring(V(k.x, k.y, 4), 260, 0xffd60a, 900); boom(c, 45, 0xfff2a8); shake(8, 500); sfx('block'); flash(.5); }
       return;
     }
@@ -978,7 +1024,7 @@ function kaijuAI(dt) {
     if (kind === 'quick') { k.state = 'walk'; k.beamT = Math.max(k.beamT, game.gapNext); if (!game.headless) hint('作戦マップ：部隊のアイコンをタップで選択。'); }
     else {
       if (kind === 'final') k.finalT = K.finalCd; else k.beamT = k.pairNext ? K.sweepPairGap : nextBeamCd(rage);
-      k.state = 'stagger'; k.stagBomb = false; k.stagT = K.stagger; logMsg('ザグルムが熱線の反動で硬直！ 今が攻め時');
+      k.state = 'stagger'; k.stagBomb = false; k.stagT = K.stagger; logMsg('ザグルムが熱線の反動で硬直！ 今が攻め時'); op('硬直を確認！ 今が攻め時です、司令！', 1, 'good');
       if (!game.headless) hint('硬直中（怪獣が動けない）！ 突撃で攻め時');
     }
     return;
@@ -1239,6 +1285,14 @@ function drawTac() {
     ctx.beginPath(); ctx.arc(sx, sy, sm.r * SC, 0, 7); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#fff'; ctx.font = '700 10px "Noto Sans JP",sans-serif'; ctx.textAlign = 'center'; ctx.fillText('煙' + Math.ceil(left), sx, sy + 4);
   }
+  if (game.deploy) {
+    const [zx, zy] = P(0, 0), [kx0, ky0] = P(k.x, k.y);
+    ctx.fillStyle = 'rgba(255,197,51,.07)'; ctx.strokeStyle = 'rgba(255,197,51,.8)'; ctx.setLineDash([6, 5]); ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(zx, zy, DEP_R * SC, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,59,48,.12)'; ctx.strokeStyle = 'rgba(255,59,48,.6)'; ctx.beginPath(); ctx.arc(kx0, ky0, DEP_KMIN * SC, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,59,48,.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(kx0, ky0); ctx.lineTo(zx, zy); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#ff6b60'; ctx.font = '700 11px "Noto Sans JP",sans-serif'; ctx.textAlign = 'center'; ctx.fillText('予測進路', (kx0 + zx) / 2, (ky0 + zy) / 2 - 6);
+  }
   const [gx, gy] = P(0, 0);
   ctx.strokeStyle = '#ffc533'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(gx, gy, 40 * SC + 4, 0, 7); ctx.stroke();
   ctx.fillStyle = '#ffc533'; ctx.font = '700 11px "Noto Sans JP",sans-serif'; ctx.textAlign = 'center'; ctx.fillText('目標', gx, gy + 4);
@@ -1258,7 +1312,8 @@ function drawTac() {
   if (gq > 0) { ctx.strokeStyle = gq > .8 ? '#ff3b30' : '#ff9f0a'; ctx.beginPath(); ctx.arc(kx, ky, 17, -Math.PI / 2, -Math.PI / 2 + gq * Math.PI * 2); ctx.stroke(); }
   // 状態はマップ上端の帯にまとめて表示（部隊アイコンと重ならない）
   const st = [], run = game.state === 'run', nar = W < 380;
-  if (run && game.t < 8) st.push(['条件：' + game.cond.name, '#c9b8ff']);
+  if (run && game.deploy) st.push(['配置フェーズ', '#ffc533']);
+  else if (run && game.t < 8) st.push(['条件：' + game.cond.name, '#c9b8ff']);
   if (run && game.bombs.length) st.push([(nar ? '爆撃' : '爆撃 着弾まで') + Math.max(0, game.bombs[0].at - game.t).toFixed(1) + '秒', '#ffffff']);
   if (run && k.state === 'stagger') st.push(['硬直！ 攻め時', '#34c759']);
   if (run && k.state === 'charge' && k.beam) st.push([{ normal: nar ? '熱線' : '熱線の予兆', quick: nar ? '振り向き' : '振り向き熱線', sweep: '薙ぎ払い', final: `大熱線 ${Math.round(k.finalAcc)}/${K.finalBreak}` }[k.beam.kind] + (nar ? ' ' : ' 残り') + Math.max(0, k.chargeT).toFixed(1) + '秒', '#' + BEAM_COL[k.beam.kind].toString(16).padStart(6, '0')]);
@@ -1288,6 +1343,12 @@ function tacPoint(ev) { const r = cv.getBoundingClientRect(), px = ev.clientX - 
 cv.addEventListener('pointerdown', ev => {
   if (!game) return;
   const p = tacPoint(ev);
+  if (game.deploy) {
+    const h0 = game.units.filter(u => !u.dead).map(u => ({ u, d: Math.hypot(P(u.x, u.y)[0] - p.px, P(u.x, u.y)[1] - p.py) })).sort((a, b) => a.d - b.d)[0];
+    if (h0 && h0.d < 16) { selUnit = h0.u; setGroupUI(); hint(`${h0.u.name}を選択。置きたい場所をタップ`); return; }
+    if (placeUnits(selected(), p.x, p.y)) hint(`${selUnit ? selUnit.name : GLABEL[selGroup]}を配置しました`);
+    return;
+  }
   if (pendingSmoke) return supportCall('smoke', p.x, p.y);
   if (pendingMove) return issueMove(p.x, p.y);
   const hit = game.units.filter(u => !u.dead).map(u => ({ u, d: Math.hypot(P(u.x, u.y)[0] - p.px, P(u.x, u.y)[1] - p.py) })).sort((a, b) => a.d - b.d)[0];
@@ -1414,7 +1475,7 @@ function issueMove(x, y, us = selected(), label = who()) {
   us.forEach((u, n) => { u.order = 'move'; const a = n / us.length * Math.PI * 2; u.target = { x: x + (us.length > 1 ? Math.cos(a) * 25 : 0), y: y + (us.length > 1 ? Math.sin(a) * 25 : 0) }; });
   setGroupUI(); hint(`${label}を指定地点へ移動`); logMsg(`${label}：地点へ移動`);
 }
-map.on('click', e => { if (game && pendingSmoke) supportCall('smoke', ...lngLatToXY(e.lngLat)); else if (game && pendingMove) issueMove(...lngLatToXY(e.lngLat)); });
+map.on('click', e => { if (game && game.deploy) { if (placeUnits(selected(), ...lngLatToXY(e.lngLat))) hint(`${selUnit ? selUnit.name : GLABEL[selGroup]}を配置しました`); return; } if (game && pendingSmoke) supportCall('smoke', ...lngLatToXY(e.lngLat)); else if (game && pendingMove) issueMove(...lngLatToXY(e.lngLat)); });
 
 function renderUnits() {
   if (!game) return;
@@ -1440,7 +1501,7 @@ function uiTick() {
   $('#kTurn').style.width = (run ? Math.min(100, k.backAcc / K.turnAt * 100) : 0) + '%';
   $('#kTurnTxt').textContent = run ? `${Math.round(Math.min(k.backAcc, K.turnAt))} / ${K.turnAt}` : '';
   $('#dmg').textContent = Math.round(deadArea / totalArea * 100) + '%';
-  $('#pchip').classList.toggle('on', run && speed === 0 && $('#brief').hidden);
+  $('#pchip').classList.toggle('on', run && speed === 0 && $('#brief').hidden && !game.deploy);
   $('#pchip').classList.toggle('autop', !!game.autoPaused);
   $('#pchip span').textContent = game.autoPaused ? '赤いボタン「帯の中を退避」で再開します' : '一時停止中（指示は出せます）';
   renderSup();
@@ -1452,7 +1513,7 @@ function uiTick() {
   });
 }
 function setSpeedUI(v) { speed = v; document.querySelectorAll('#speed .tb').forEach(x => x.classList.toggle('on', +x.dataset.s === v)); }
-$('#speed').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (game && game.autoPaused && game.state === 'run') { hint('赤いボタン「帯の中を退避」を押すと再開します'); return; } setSpeedUI(+b.dataset.s); });
+$('#speed').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (game && game.deploy) { hint('配置が終わったら「配置完了・作戦開始」'); return; } if (game && game.autoPaused && game.state === 'run') { hint('赤いボタン「帯の中を退避」を押すと再開します'); return; } setSpeedUI(+b.dataset.s); });
 function bannerAction() {
   if (!game || game.state !== 'run') return;
   const k = game.k;
@@ -1511,7 +1572,7 @@ async function endGame(win, why) {
   $('#warn').classList.remove('on'); $('.side').classList.remove('charging'); pendingSmoke = false; renderSup();
   hint(win ? 'ザグルム撃破！ 作戦成功' : '作戦失敗…');
   if (win) {
-    logMsg('ザグルム撃破！');
+    logMsg('ザグルム撃破！'); OP.q = []; op('ザグルム、沈黙…！ 撃破を確認しました。お見事です、司令！', 2, 'good');
     $('#banner').classList.remove('on');
     const o = game.k.obj, kx = game.k.x, ky = game.k.y, g0 = game;
     // 撃破：スロー＋閃光（文字は出さず怪獣を見せる）→ 倒れる → 着地の揺れのあと大文字 → 土煙とビル倒壊 → 余韻（タップで飛ばせる）
@@ -1641,13 +1702,14 @@ function openBrief(again) {
   if (!game || game.state !== 'run') return;
   const c = game.cond;
   game.briefPrev = again ? (speed || 0) : 1; setSpeedUI(0);
-  $('#bKick').textContent = again ? '一時停止中。読み終えたら「再開」' : `防衛目標：${stage.name}　時間は止まっています。条件を読んで、支援の使い方を決めてから始めよう`;
+  $('#bKick').textContent = again ? '一時停止中。読み終えたら「再開」' : `防衛目標：${stage.name}　時間は止まっています。敵情報と条件を読んだら、部隊を配置しよう`;
+  $('#bIntel').innerHTML = intelHTML();
   $('#bIcon').textContent = c.icon; $('#bName').textContent = '今回の条件：' + c.name; $('#bDesc').innerHTML = c.plain();
   $('#bSup').innerHTML = Object.keys(SUPPLY).map(kd => { const i = supInfo(kd); return `<div><b>${SUP_NAME[kd]}×${again ? game.sup[kd] : SUPPLY[kd]}</b>${i.chg ? '<span class="chg">条件で変化</span>' : ''} … ${esc(i.t)}</div>`; }).join('');
   const newbie = !again && Object.keys(loadBest()).length === 0;
   $('#bBest').textContent = again || newbie ? '' : bestLine();
   $('#bNew').hidden = !newbie;
-  $('#briefGo').textContent = again ? '再開' : '作戦開始';
+  $('#briefGo').textContent = game.deploy || !game.deployed ? (again ? '配置に戻る' : '部隊配置へ') : again ? '再開' : '作戦開始';
   $('#banner').classList.remove('on');
   $('#brief').hidden = false;
 }
@@ -1655,9 +1717,10 @@ function closeBrief() {
   if ($('#brief').hidden) return;
   $('#brief').hidden = true;
   if (!game || game.state !== 'run') return;
-  const first = !game.briefed; game.briefed = true;
+  game.briefed = true;
+  if (!game.deployed) { game.deployed = true; enterDeploy(); return; }
+  if (game.deploy) return;
   setSpeedUI(game.briefPrev ?? 1);
-  if (first) showBanner('作戦開始！', `条件：${game.cond.name}（？で読み返せる）`, 2600);
 }
 $('#briefGo').addEventListener('click', closeBrief);
 $('#kCond').addEventListener('click', e => { e.stopPropagation(); openBrief(true); });
@@ -1673,6 +1736,109 @@ async function start() {
 }
 $('#start').onclick = start;
 map.on('error', e => { if (e?.error) console.warn(e.error); });
+
+
+/* ===== 戦況オペレーター（司令官＝プレイヤーへの報告） ===== */
+const OP = { q: [], cur: null, until: 0, said: new Set(), lastT: -99, lastStatus: 0, hpMs: 1, distMs: 9999, cityMs: 0 };
+// pri: 0=通常 1=重要 2=緊急（割り込み）。tone: '' | 'hi'（危険） | 'good'（好機・成功）
+function op(text, pri = 0, tone = '', once) {
+  if (!game || game.headless) return;
+  if (once) { if (OP.said.has(once)) return; OP.said.add(once); }
+  const item = { text, pri, tone, at: performance.now() };
+  if (pri >= 2) { OP.q = OP.q.filter(x => x.pri >= 2); OP.q.unshift(item); OP.until = 0; }
+  else { OP.q.push(item); OP.q.sort((a, b) => b.pri - a.pri); if (OP.q.length > 4) OP.q.length = 4; }
+}
+function opTick() {
+  const now = performance.now(), el = $('#op');
+  if (now < OP.until) return;
+  // 古い通常報告は捨てる
+  OP.q = OP.q.filter(x => x.pri > 0 || now - x.at < 6000);
+  const it = OP.q.shift();
+  if (!it) { el.classList.remove('on'); OP.cur = null; return; }
+  OP.cur = it; $('#opMsg').textContent = it.text;
+  el.classList.remove('hi', 'good'); if (it.tone) el.classList.add(it.tone);
+  el.classList.add('on'); sfx('op');
+  OP.until = now + Math.min(7000, 2600 + it.text.length * 70);
+}
+function opReset() { OP.q = []; OP.cur = null; OP.until = 0; OP.said = new Set(); OP.lastStatus = 0; OP.hpMs = 1; OP.distMs = 9999; OP.cityMs = 0; $('#op').classList.remove('on'); }
+const DIR8 = ['北', '北東', '東', '南東', '南', '南西', '西', '北西'];
+const dirOf = (x, y) => DIR8[(Math.round(Math.atan2(x, y) / (Math.PI / 4)) + 8) % 8];
+const pctUnit = u => Math.max(0, Math.round(u.hp / TYPES[u.type].hp * 100));
+// 戦況の監視（step の後に毎フレーム。判定には影響しない）
+function opWatch() {
+  if (!game || game.headless || game.state !== 'run' || game.deploy) return;
+  const k = game.k, hp = k.hp / K.hp, d = Math.hypot(k.x, k.y), city = deadArea / totalArea;
+  for (const m of [.75, .5, .25, .1]) if (hp <= m && OP.hpMs > m) { OP.hpMs = m;
+    op(m === .75 ? 'ザグルムの体力、残り75%。攻撃は効いています！' : m === .5 ? '体力半分を切りました！ 怒り出します、薙ぎ払いに警戒を' : m === .25 ? '残り25%！ 最後の抵抗が来ます。大熱線は全軍で止めてください' : 'あと少しです、司令！ 押し切って！', 1, 'good'); }
+  for (const m of [400, 250, 120]) if (d <= m && OP.distMs > m) { OP.distMs = m;
+    op(m === 400 ? `ザグルム、防衛目標まで約400m。` : m === 250 ? `目標まで250m！ 市街地の被害が広がっています` : `目標まで120m！ これ以上は持ちません、止めてください！`, m <= 120 ? 2 : 1, 'hi'); }
+  for (const m of [.1, .2, .35, .5]) if (city >= m && OP.cityMs < m) { OP.cityMs = m; op(`都市被害、${Math.round(m * 100)}%に到達。${m >= .35 ? '避難が追いつきません！' : '住民の避難を急がせています'}`, 0, 'hi'); }
+  if (game.t - OP.lastStatus > 45 && !OP.q.length && now0() > OP.until + 3000 && k.state === 'walk') {
+    OP.lastStatus = game.t;
+    const alive = game.units.filter(u => !u.dead), dmg = alive.filter(u => pctUnit(u) < 50).map(u => u.name);
+    op(`戦況報告：ザグルム体力${Math.round(hp * 100)}%、目標まで${Math.round(d)}m。損失${game.lost}部隊${dmg.length ? `、損傷大：${dmg.join('・')}` : ''}。都市被害${Math.round(city * 100)}%。`);
+  }
+}
+const now0 = () => performance.now();
+
+/* ===== 作戦開始前の部隊配置 ===== */
+const DEP_R = 430, DEP_KMIN = 220;
+function intelHTML() {
+  const k = game.k, d = Math.hypot(k.x, k.y), eta = d / K.speed;
+  return `<h3>敵情報（戦況オペレーター 早瀬より）</h3>
+    <div>巨大怪獣<b>ザグルム</b>、防衛目標の<b>${dirOf(k.x, k.y)}約${Math.round(d)}m</b>に上陸。目標へ直進中、到達予測は<b>約${Math.floor(eta / 60)}分${Math.round(eta % 60)}秒</b>（建物を壊しながら進みます）。</div>
+    <div>体力<b>${K.hp}</b>。背中が光ると<b>熱線</b>、背後から撃たれ続けると振り向いて反撃。体力60%で激昂し<b>薙ぎ払い</b>、25%で防衛目標へ<b>大熱線</b>を溜めます。</div>
+    <div>今回の個体は「<b>${esc(game.cond.name)}</b>」。部隊は開始前に配置できます。<b>側面</b>に置くと背後を取りやすく、<b>予測進路の正面</b>は熱線に狙われやすい位置です。</div>`;
+}
+function enterDeploy() {
+  game.deploy = true; setSpeedUI(0);
+  $('#dep').classList.add('on'); $('.side').classList.add('deploying');
+  $('.side').scrollTop = 0;
+  selGroup = 'all'; selUnit = null; pendingMove = false; pendingSmoke = false; setGroupUI();
+  hint('配置：部隊を選び（一覧・アイコン・部隊ボタン）、黄色い円の内側をタップ');
+  const k = game.k;
+  op(`司令、配置の時間です。ザグルムは${dirOf(k.x, k.y)}から接近中。予測進路の横に戦車を置けば背後を取れます。`, 1);
+  map.easeTo({ center: xyToLngLat(k.x * .35, k.y * .35), zoom: 14.9, pitch: 50, duration: 900 });
+}
+function placeUnits(us, x, y) {
+  const k = game.k;
+  const dg = Math.hypot(x, y); if (dg > DEP_R) { x *= DEP_R / dg; y *= DEP_R / dg; }
+  if (Math.hypot(x - k.x, y - k.y) < DEP_KMIN) { hint(`怪獣から${DEP_KMIN}m以内には置けません`); return false; }
+  us.forEach((u, n) => {
+    const a = n / us.length * Math.PI * 2, r = us.length > 1 ? 28 : 0;
+    u.x = x + Math.cos(a) * r; u.y = y + Math.sin(a) * r;
+    u.order = 'move'; u.target = { x: u.x, y: u.y }; u.vx = k.x - u.x; u.vy = k.y - u.y;
+  });
+  setGroupUI(); return true;
+}
+function depPreset(kind) {
+  const k = game.k, d = Math.hypot(k.x, k.y) || 1, tx = k.x / d, ty = k.y / d, px = -ty, py = tx;   // t: 目標→怪獣の向き、p: その直角
+  const at = (f, s) => ({ x: tx * f + px * s, y: ty * f + py * s });
+  const L = {
+    flank:  { 戦車1: at(150, 230), 戦車2: at(150, -230), 戦車3: at(60, 200), ミサイル1: at(-120, 60), ミサイル2: at(-120, -60), 戦闘機1: at(200, 260), 戦闘機2: at(200, -260) },
+    depth:  { 戦車1: at(-90, 90), 戦車2: at(-90, -90), 戦車3: at(-140, 0), ミサイル1: at(-260, 70), ミサイル2: at(-260, -70), 戦闘機1: at(-180, 160), 戦闘機2: at(-180, -160) },
+    ambush: { 戦車1: at(250, 160), 戦車2: at(250, -160), 戦車3: at(120, 170), ミサイル1: at(-60, 90), ミサイル2: at(-60, -90), 戦闘機1: at(160, -200), 戦闘機2: at(160, 200) },
+  }[kind];
+  for (const u of game.units) {
+    if (kind === 'std') { u.x = u.home.x; u.y = u.home.y; u.order = 'auto'; u.target = null; continue; }
+    const p = L[u.name]; if (!p) continue;
+    u.x = p.x; u.y = p.y; u.order = 'move'; u.target = { x: p.x, y: p.y }; u.vx = k.x - u.x; u.vy = k.y - u.y;
+  }
+  setGroupUI();
+  hint({ std: '標準配置：全部隊が自動で戦います', flank: '側面包囲：進路の両脇から挟み、背後を狙う', depth: '後方縦深：目標の後ろで迎え撃つ。安全だが街の被害は増えやすい', ambush: '進路で待ち伏せ：進路の両側に戦車。近づいたところを叩く' }[kind]);
+}
+function deployDone() {
+  if (!game || !game.deploy) return;
+  game.deploy = false;
+  $('#dep').classList.remove('on'); $('.side').classList.remove('deploying');
+  setSpeedUI(1);
+  const held = game.units.filter(u => u.order === 'move').length;
+  showBanner('作戦開始！', `条件：${game.cond.name}（？で読み返せる）`, 2600);
+  op(held ? `全部隊、配置完了。${held}部隊が待ち伏せ位置で待機中。作戦開始します！` : '全部隊、配置完了。作戦開始します！', 1);
+  hint(held ? '待ち伏せ中の部隊は「回り込み」「突撃」などで動かせます' : '作戦マップ：部隊のアイコンをタップで選択。');
+}
+$('#depGo').addEventListener('click', deployDone);
+$('#dep').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b && game && game.deploy) depPreset(b.dataset.p); });
 
 /* ===== テスト用フック（?mock または ?debug のときだけ） =====
    window.__kaiju.sim(policy, maxSec) … 描画なしで高速に1戦シミュレートし結果を返す
