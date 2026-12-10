@@ -2049,7 +2049,7 @@ function uiTick() {
   $('#kState').textContent = !run ? '' : k.state === 'stagger' ? '硬直中（攻め時）' : game.phase === 3 ? '最後の抵抗' : game.phase === 2 ? '激昂' : '';
   $('#kTurn').style.width = (run ? Math.min(100, k.backAcc / K.turnAt * 100) : 0) + '%';
   $('#kTurnTxt').textContent = run ? `${Math.round(Math.min(k.backAcc, K.turnAt))} / ${K.turnAt}` : '';
-  $('#dmg').textContent = Math.round(deadArea / totalArea * 100) + '%';
+  $('#dmg').textContent = (totalArea > 0 ? Math.round(deadArea / totalArea * 100) : 0) + '%';
   { const d = damageStats();
     $('#dmgs').innerHTML = `<dt>建物</dt><dd>倒壊 <b>${d.col}</b>棟・損傷 ${d.dmg}棟</dd><dt>推定被害額</dt><dd>約 <b>${yen(d.cost)}</b></dd><dt>民間人</dt><dd>逃げ遅れ <b>${d.ppl}</b>人・避難 ${d.evac}%</dd><dt>車両</dt><dd>大破 <b>${d.car}</b>台・バス ${d.bus}台</dd><dt>鉄道</dt><dd>脱線 <b>${d.derail}</b>両</dd><dt>防衛隊</dt><dd>損失 <b>${d.lost}</b> / ${d.units}部隊</dd>`; }
   $('#evr').textContent = game.civ && game.civ.total ? `避難 ${Math.round(game.civ.saved / game.civ.total * 100)}%` : '';
@@ -2272,7 +2272,7 @@ function setPhoto(on) {
   if (!map.getLayer('photo')) return;
   map.setLayoutProperty('photo', 'visibility', on ? 'visible' : 'none');
   // 写真のときは地図側の道路・水面・土地利用の塗りを消し、文字だけ残す
-  for (const l of map.getStyle().layers) if ((l.type === 'line' || l.type === 'fill') && l.source === 'openmaptiles') map.setLayoutProperty(l.id, 'visibility', on ? 'none' : 'visible');
+  for (const l of map.getStyle().layers) if ((l.type === 'line' || l.type === 'fill') && l.source === 'openmaptiles' && !l.id.startsWith('keep-')) map.setLayoutProperty(l.id, 'visibility', on ? 'none' : 'visible');
 }
 $('#photoBtn').classList.toggle('on', PHOTO);
 $('#photoBtn').onclick = () => { setPhoto(!PHOTO); hint(PHOTO ? '地面を航空写真にしました' : '地面を地図にしました（軽くなります）'); };
@@ -2280,6 +2280,8 @@ map.on('load', () => {
   for (const l of map.getStyle().layers) if (l.type === 'fill-extrusion' || l.id === 'building') map.setLayoutProperty(l.id, 'visibility', 'none');
   // 地図の文字（地名・道路番号・施設アイコンなど）はすべて消す
   for (const l of map.getStyle().layers) if (l.type === 'symbol') map.setLayoutProperty(l.id, 'visibility', 'none');
+  // 地図側のレイヤーをすべて隠すとタイル自体が読み込まれなくなるので、見えない読み込み用レイヤーを残す（建物・道路・線路のデータ源）
+  if (map.getSource('openmaptiles')) { map.addLayer({ id: 'keep-bld', type: 'fill', source: 'openmaptiles', 'source-layer': 'building', paint: { 'fill-opacity': 0 } }); map.addLayer({ id: 'keep-trans', type: 'line', source: 'openmaptiles', 'source-layer': 'transportation', paint: { 'line-opacity': 0 } }); }
   if (!MOCK) {
     const firstSym = map.getStyle().layers.find(l => l.type !== 'background')?.id;   // 背景のすぐ上に敷く
     map.addSource('photo', { type: 'raster', tiles: ['https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg'], tileSize: 256, maxzoom: 18,
