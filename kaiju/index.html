@@ -2702,7 +2702,7 @@ $('#dep').addEventListener('click', e => { const b = e.target.closest('[data-p]'
    window.__kaiju.sim(policy, maxSec) … 描画なしで高速に1戦シミュレートし結果を返す
    policy(api, t) は毎秒呼ばれ、api.order(o, type) / api.move(x, y, type) で指示できる */
 if (MOCK || QS.has('debug')) {
-  window.__kaiju = {
+  window.__kaiju = { RAIN, THREE_scene: scene,
     K, KB, CONDS, cond: null, TYPES, get game() { return game; }, start,
     order: (o, type = 'all') => order(o, game.units.filter(u => !u.dead && (type === 'all' || u.type === type)), GLABEL[type] || type),
     move: (x, y, type = 'all') => issueMove(x, y, game.units.filter(u => !u.dead && (type === 'all' || u.type === type)), GLABEL[type] || type),
