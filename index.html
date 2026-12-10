@@ -193,6 +193,8 @@ const MAXZ = { gsi: 18, photo: 18, pale: 18 };
 let base = 'vector', terrainOn = true;
 
 function setup() {
+  // 駐車場・飲食店などの施設アイコンと番地は表示しない
+  for (const l of map.getStyle().layers) if (l.type === 'symbol' && ['poi', 'housenumber', 'aerodrome_label'].includes(l['source-layer'])) map.setLayoutProperty(l.id, 'visibility', 'none');
   const layers = map.getStyle().layers;
   const firstSymbol = layers.find(l => l.type === 'symbol')?.id;
   const bldId = layers.find(l => l.type === 'fill-extrusion')?.id;

@@ -207,7 +207,7 @@ button{font:inherit;color:inherit;cursor:pointer}
         <div class="nm sm"><span>振り向きゲージ<span class="lx">（背後から撃つとたまる。満タンで反撃）</span></span><span><span class="kst" id="kState"></span> <span id="kTurnTxt"></span></span></div>
         <div class="bar thin"><i id="kTurn" style="width:0"></i></div>
       </div>
-      <div class="card mini">都市被害<b id="dmg">0%</b></div>
+      <div class="card mini">都市被害<b id="dmg">0%</b><span id="evr" style="display:block;font-size:11px;color:#7dffb0"></span></div>
     </div>
     <div class="warn" id="warn"><span id="warnT">熱線の予兆！</span><button id="dodgeBtn">帯の中を退避</button></div>
     <div class="banner" id="banner"><b id="bnT"></b><span id="bnS"></span></div>
@@ -238,6 +238,7 @@ button{font:inherit;color:inherit;cursor:pointer}
         <button class="tb" data-p="flank">側面包囲</button>
         <button class="tb" data-p="depth">後方縦深</button>
         <button class="tb" data-p="ambush">待ち伏せ</button>
+        <button class="tb" id="depEvac">避難指示</button>
       </div>
       <button class="go" id="depGo">配置完了・作戦開始</button>
     </div>
@@ -253,6 +254,7 @@ button{font:inherit;color:inherit;cursor:pointer}
         <button class="tb" data-s="bomb" title="">航空爆撃<b>2</b></button>
         <button class="tb" data-s="smoke" title="">煙幕<b>2</b></button>
         <button class="tb" data-s="reinf" title="">増援<b>1</b></button>
+        <button class="tb" data-s="evac" title="地点のまわりの住民と車を、怪獣と反対側へ避難させる（同時に2か所まで）">避難指示<b>0/2</b></button>
       </div>
     </div>
     <div class="sec">
@@ -492,23 +494,57 @@ function addArmor(g) {
   g.userData.armorMat = m;
 }
 function makeUnit(type) {
-  const g = new THREE.Group(), body = mat(type === 'jet' ? 0xc8ccd2 : 0x6d7a4a), dark = mat(0x2c3324);
+  // 実寸に近い大きさ（m）。戦車 約10m、ミサイル車 約10m、戦闘機 約16m
+  const g = new THREE.Group();
+  const add = (geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); g.add(o); return o; };
+  const B = (w, h, d) => new THREE.BoxGeometry(w, h, d), C = (r0, r1, h, s = 12) => new THREE.CylinderGeometry(r0, r1, h, s);
   if (type === 'tank') {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(14, 5, 22), body); b.position.y = 4; g.add(b);
-    const t = new THREE.Mesh(new THREE.CylinderGeometry(5, 6, 4, 8), body); t.position.y = 8.5; g.add(t);
-    const gun = new THREE.Mesh(new THREE.CylinderGeometry(.8, .8, 16, 6), dark); gun.rotation.x = Math.PI / 2; gun.position.set(0, 9, 9); g.add(gun);
-    for (const s of [-1, 1]) { const tr = new THREE.Mesh(new THREE.BoxGeometry(3, 4, 23), dark); tr.position.set(7.5 * s, 2.2, 0); g.add(tr); }
+    const olive = mat(0x59613f), olive2 = mat(0x4b5236), dark = mat(0x26292a), metal = mat(0x3a3d3c, { metalness: .4 });
+    add(B(3.2, .9, 7.0), olive2, 0, .95, 0);                               // 車体下部
+    add(B(3.4, .55, 6.4), olive, 0, 1.65, -.2);                            // 車体上部
+    add(B(3.3, .55, 1.3), olive, 0, 1.45, 3.35, -.55);                     // 前面の傾斜装甲
+    for (const s of [-1, 1]) {
+      add(B(.62, .95, 7.4), dark, 1.5 * s, .55, 0);                        // 履帯
+      add(B(.12, .55, 6.6), olive, 1.78 * s, 1.25, .1);                    // サイドスカート
+      for (let n = 0; n < 6; n++) add(C(.36, .36, .5, 12).rotateZ(Math.PI / 2), metal, 1.5 * s, .42, -2.6 + n * 1.05);
+      add(C(.42, .42, .5, 12).rotateZ(Math.PI / 2), metal, 1.5 * s, .6, 3.3);   // 起動輪
+    }
+    const tur = new THREE.Group(); tur.position.set(0, 2.25, -.4); g.add(tur);
+    const addT = (geo, m, x, y, z, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.x = rx; tur.add(o); return o; };
+    addT(B(2.7, .78, 3.4), olive, 0, 0, 0);                                 // 砲塔
+    addT(B(2.5, .6, .9), olive, 0, -.05, 1.95, .35);                        // 砲塔前面
+    addT(B(2.2, .62, 1.1), olive2, 0, 0, -2.15);                            // 後部の張り出し
+    addT(C(.32, .32, .3, 10), olive2, .6, .5, -.3);                         // ハッチ
+    addT(C(.015, .015, 2.2, 4), dark, -.9, 1.3, -1.8);                      // アンテナ
+    const gun = addT(C(.1, .12, 5.6, 10).rotateX(Math.PI / 2), metal, 0, .05, 4.5);
+    addT(C(.15, .15, .5, 10).rotateX(Math.PI / 2), metal, 0, .05, 7.2);     // 砲口
+    g.userData.turret = tur; g.userData.gun = gun;
   } else if (type === 'missile') {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(11, 6, 24), body); b.position.y = 4; g.add(b);
-    const cab = new THREE.Mesh(new THREE.BoxGeometry(11, 5, 6), dark); cab.position.set(0, 9, 9); g.add(cab);
-    const pod = new THREE.Mesh(new THREE.BoxGeometry(9, 6, 14), mat(0x8f9a6a)); pod.position.set(0, 11, -4); pod.rotation.x = -.45; g.add(pod);
+    const body = mat(0x5e6644), dark = mat(0x23262a), glass = mat(0x2c3e50, { metalness: .5, roughness: .3 }), pod = mat(0x6d7650);
+    add(B(2.5, .55, 9.2), dark, 0, 1.05, 0);                               // シャシー
+    add(B(2.5, 1.9, 2.3), body, 0, 2.05, 3.4);                             // 運転台
+    add(B(2.3, .8, .08), glass, 0, 2.45, 4.56);                            // 窓
+    add(B(2.4, .3, 6.2), body, 0, 1.45, -1.3);                             // 荷台
+    for (const z of [3.1, -1.2, -2.7]) for (const s of [-1, 1]) add(C(.58, .58, .45, 14).rotateZ(Math.PI / 2), dark, 1.2 * s, .58, z);
+    const lp = new THREE.Group(); lp.position.set(0, 2.2, -1.6); lp.rotation.x = -.42; g.add(lp);
+    const l1 = new THREE.Mesh(B(2.2, 1.35, 4.6), pod); l1.position.z = .2; lp.add(l1);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const t = new THREE.Mesh(C(.24, .24, .1, 10).rotateX(Math.PI / 2), dark); t.position.set(-.7 + i * .7, -.32 + j * .64, 2.52); lp.add(t); }
   } else {
-    const f = new THREE.Mesh(new THREE.ConeGeometry(2.6, 22, 8), body); f.rotation.x = Math.PI / 2; g.add(f);
-    const w = new THREE.Mesh(new THREE.BoxGeometry(24, .8, 7), body); w.position.z = -2; g.add(w);
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(.8, 6, 4), body); tail.position.set(0, 3, -9); g.add(tail);
-    const ck = new THREE.Mesh(new THREE.SphereGeometry(1.8, 8, 6), mat(0x2a6fdb, { metalness: .6 })); ck.position.set(0, 1.4, 4); g.add(ck);
+    const gray = mat(0x8e97a1, { metalness: .3, roughness: .55 }), gray2 = mat(0x737c86), glass = mat(0x1f3c5c, { metalness: .6, roughness: .2 }), dark = mat(0x2a2d30);
+    add(C(.75, .95, 11, 14).rotateX(Math.PI / 2), gray, 0, 0, -.5);          // 胴体
+    add(new THREE.ConeGeometry(.75, 3.6, 14).rotateX(Math.PI / 2), gray, 0, 0, 6.8);   // 機首
+    add(new THREE.SphereGeometry(1, 14, 10).scale(.5, .42, 1.5), glass, 0, .62, 3.9);  // キャノピー
+    const wing = new THREE.Shape([new THREE.Vector2(0, 1.4), new THREE.Vector2(5.6, -2.8), new THREE.Vector2(5.6, -3.9), new THREE.Vector2(0, -3.6)]);
+    const wg = new THREE.ExtrudeGeometry(wing, { depth: .16, bevelEnabled: false }).rotateX(Math.PI / 2);
+    for (const s of [-1, 1]) {
+      const w = add(wg, gray2, .5 * s, .05, 0); w.scale.x = s;               // 主翼（後退翼）
+      const st = add(new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(2.4, -1.3), new THREE.Vector2(2.4, -2.0), new THREE.Vector2(0, -2.2)]), { depth: .1, bevelEnabled: false }).rotateX(Math.PI / 2), gray2, .7 * s, 0, -4.4); st.scale.x = s;   // 水平尾翼
+      const vt = add(new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(-2.2, 2.6), new THREE.Vector2(-3.0, 2.6), new THREE.Vector2(-2.6, 0)]), { depth: .1, bevelEnabled: false }).rotateY(-Math.PI / 2), gray2, .75 * s, .5, -3.2, 0, 0, -.32 * s);   // 垂直尾翼（2枚、外傾）
+      add(C(.45, .5, 1.2, 12).rotateX(Math.PI / 2), dark, .5 * s, -.1, -6.3);   // ノズル
+      add(new THREE.CircleGeometry(.38, 12).rotateY(Math.PI), new THREE.MeshBasicMaterial({ color: 0xff9a3c }), .5 * s, -.1, -6.92);   // 噴射口の光
+    }
+    g.scale.setScalar(1.15);
   }
-  g.scale.setScalar(2.4);
   return g;
 }
 const yawOf = (dx, dy) => Math.atan2(dx, -dy);
@@ -748,7 +784,7 @@ function loadBuildings() {
   }
   buildCity();
   bldDirty = true;
-  if (!(game && game.headless) && !simBuilding) buildLife();
+
 }
 /* ===== 街並み（three.js で描く窓付きのビル。壊れると瓦礫になる。判定は blds 側） ===== */
 const CELL_W = 3.4, FLOOR_H = 3.6;     // 窓1列の幅・1階の高さ（m）
@@ -850,123 +886,245 @@ function cityTick() {
   wallGeo.attributes.aDead.needsUpdate = true; roofGeo.attributes.aDead.needsUpdate = true; cityDirty = false;
 }
 
-/* ===== 街の生活：車・人・列車（見た目だけ。怪獣が来ると逃げ、踏まれたり熱線で消えたりする） ===== */
-const life = { group: new THREE.Group(), roads: [], rails: [], cars: [], ppl: [], trains: [], carMesh: null, pplMesh: null, trainMesh: null };
-scene.add(life.group);
+/* ===== 民間人：車・人（道路網に沿って動く）と列車 =====
+   判定（移動・パニック・避難・部隊との干渉・怪獣による事故）は civStep。step() の中で動き、ヘッドレスでも同じ結果になる。
+   描画は lifeTick（見た目だけ）。民間人の被害は得点に含めない。部隊の攻撃は民間人に当たらない。 */
+const CIV = { nodes: [], rails: [], cars: [], ppl: [], hash: new Map() };
+let civSeed = 1;
+const crnd = () => { civSeed = (civSeed * 1664525 + 1013904223) % 4294967296; return civSeed / 4294967296; };
 const ROAD_CLS = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service']);
-function polyOf(pts) {
-  const L = [0]; for (let i = 1; i < pts.length; i++) L.push(L[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-  return { pts, L, len: L[L.length - 1] };
-}
-function posAt(pl, s) {
-  s = clamp(s, 0, pl.len);
-  let i = 1; while (i < pl.L.length - 1 && pl.L[i] < s) i++;
-  const a = pl.pts[i - 1], b = pl.pts[i], seg = (pl.L[i] - pl.L[i - 1]) || 1, t = (s - pl.L[i - 1]) / seg;
-  return { x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t, dx: (b[0] - a[0]) / seg, dy: (b[1] - a[1]) / seg };
-}
+const CIV_N = { car: 130, bus: 12, ppl: 260 };
+const CIV_V = { car: [9, 15, 12], bus: [7, 11, 9], ppl: [1.4, 3.8, 2.8] };   // 平常・パニック・避難誘導の速さ（m/秒）
+const PANIC_R = 380, EVAC_R = 190, EVAC_DUR = 45, EVAC_MAX = 2;
 function collectLines() {
-  const roads = [], rails = [], lim = HALF + 120;
-  const add = (arr, pts) => { const q = pts.filter(([x, y]) => Math.abs(x) < lim && Math.abs(y) < lim); if (q.length >= 2) { const pl = polyOf(q); if (pl.len > 35) arr.push(pl); } };
+  const roads = [], rails = [], lim = HALF + 160;
+  const add = (arr, pts) => { if (pts.length >= 2) arr.push(pts); };
   if (MOCK) {
-    for (let g = -HALF - 40; g <= HALF + 40; g += 80) { add(roads, [[g + 2, -HALF], [g + 2, HALF]]); add(roads, [[-HALF, g + 2], [HALF, g + 2]]); }
-    add(rails, [[-HALF - 80, 120], [HALF + 80, 150]]);
+    const g0 = -HALF - 40, g1 = HALF + 40;
+    for (let g = g0; g <= g1; g += 80) {
+      const a = [], b = []; for (let s = g0; s <= g1; s += 80) { a.push([g, s]); b.push([s, g]); }
+      add(roads, a); add(roads, b);
+    }
+    add(rails, [[-HALF - 120, 118], [HALF + 120, 148]]);
   } else {
     for (const f of map.querySourceFeatures('openmaptiles', { sourceLayer: 'transportation' })) {
       const pr = f.properties || {}; if (pr.brunnel === 'tunnel') continue;
       const g = f.geometry, lines = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
       const isRail = pr.class === 'rail' || pr.class === 'transit';
       if (!isRail && !ROAD_CLS.has(pr.class)) continue;
-      for (const ln of lines) add(isRail ? rails : roads, ln.map(c => lngLatToXY(c)));
+      for (const ln of lines) { const pts = ln.map(c => lngLatToXY(c)).filter(([x, y]) => Math.abs(x) < lim && Math.abs(y) < lim); add(isRail ? rails : roads, pts); }
     }
   }
   return { roads, rails };
 }
-function instMesh(geo, mat, n) { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); life.group.add(m); return m; }
+function buildGraph(lines) {
+  const nodes = [], idx = new Map();
+  const nid = (x, y) => { const k = Math.round(x / 3) + ',' + Math.round(y / 3); let i = idx.get(k); if (i === undefined) { i = nodes.length; nodes.push({ x, y, adj: [] }); idx.set(k, i); } return i; };
+  for (const ln of lines) {
+    let prev = -1;
+    for (const [x, y] of ln) {
+      const i = nid(x, y);
+      if (prev >= 0 && prev !== i && !nodes[prev].adj.includes(i)) { nodes[prev].adj.push(i); nodes[i].adj.push(prev); }
+      prev = i;
+    }
+  }
+  return nodes;
+}
+function polyOf(pts) { const L = [0]; for (let i = 1; i < pts.length; i++) L.push(L[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return { pts, L, len: L[L.length - 1] }; }
+function posAt(pl, s) {
+  s = clamp(s, 0, pl.len);
+  let i = 1; while (i < pl.L.length - 1 && pl.L[i] < s) i++;
+  const a = pl.pts[i - 1], b = pl.pts[i], seg = (pl.L[i] - pl.L[i - 1]) || 1, t = (s - pl.L[i - 1]) / seg;
+  return { x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t, dx: (b[0] - a[0]) / seg, dy: (b[1] - a[1]) / seg };
+}
+// 民間人を道路網に置く（乱数は試合の種から作る専用の列。怪獣の行動の乱数とは別）
+function buildCiv() {
+  civSeed = (Math.floor(seed) ^ 0x5bd1e995) >>> 0 || 1;
+  let L; try { L = collectLines(); } catch (e) { L = { roads: [], rails: [] }; }
+  CIV.nodes = buildGraph(L.roads); CIV.rails = L.rails.map(polyOf).filter(r => r.len > 250).sort((a, b) => b.len - a.len).slice(0, 3);
+  CIV.cars = []; CIV.ppl = [];
+  const N = CIV.nodes, edges = [];
+  N.forEach((n, i) => { for (const j of n.adj) if (i < j && Math.abs(n.x) < HALF + 60 && Math.abs(n.y) < HALF + 60) edges.push([i, j]); });
+  if (!edges.length) { game.civ = { total: 0, saved: 0, lost: 0 }; return; }
+  const place = (kind) => {
+    const [a, b] = crnd() < .5 ? edges[Math.floor(crnd() * edges.length)] : edges[Math.floor(crnd() * edges.length)].slice().reverse();
+    const len = Math.hypot(N[b].x - N[a].x, N[b].y - N[a].y) || 1;
+    return { kind, a, b, len, s: crnd() * len, side: crnd() < .5 ? 1 : -1, mode: 'idle', gone: false, dead: false, wait: 0, ph: crnd() * 6, off: 0 };
+  };
+  for (let i = 0; i < CIV_N.car; i++) CIV.cars.push(place('car'));
+  for (let i = 0; i < CIV_N.bus; i++) CIV.cars.push(place('bus'));
+  for (let i = 0; i < CIV_N.ppl; i++) { const p = place('ppl'); p.off = 6 + crnd() * 2; CIV.ppl.push(p); }
+  game.civ = { total: CIV.cars.length * 2 + CIV.ppl.length, saved: 0, lost: 0 };   // 車1台＝2人として数える（得点には含めない）
+  game.evac = [];
+}
+// 位置（x, y）と進行方向（hx, hy）。車は左側通行、人は歩道（off）を歩く
+function civPos(c) {
+  const A = CIV.nodes[c.a], B = CIV.nodes[c.b], t = c.s / c.len, hx = (B.x - A.x) / c.len, hy = (B.y - A.y) / c.len;
+  const off = c.kind === 'ppl' ? c.off * c.side : (c.kind === 'bus' ? 2.6 : 2.2);
+  return { x: A.x + (B.x - A.x) * t - hy * off, y: A.y + (B.y - A.y) * t + hx * off, hx, hy };   // 左側（進行方向の左）にずらす
+}
+function civNext(c) {
+  const N = CIV.nodes, B = N[c.b], k = game.k;
+  let cand = B.adj.filter(j => j !== c.a); if (!cand.length) cand = [c.a];
+  let pick;
+  if (c.mode === 'panic') pick = cand.reduce((best, j) => { const s = Math.hypot(N[j].x - k.x, N[j].y - k.y) + crnd() * 25; return !best || s > best.s ? { j, s } : best; }, null).j;
+  else if (c.mode === 'evac') pick = cand.reduce((best, j) => { const s = -Math.hypot(N[j].x - c.ex, N[j].y - c.ey) + crnd() * 15; return !best || s > best.s ? { j, s } : best; }, null).j;
+  else pick = cand[Math.floor(crnd() * cand.length)];
+  c.a = c.b; c.b = pick; c.s = 0; c.len = Math.hypot(N[pick].x - N[c.a].x, N[pick].y - N[c.a].y) || 1;
+  // 逃げ切った（戦場の外へ出た）
+  if (c.mode !== 'idle' && (Math.abs(B.x) > HALF + 110 || Math.abs(B.y) > HALF + 110)) { c.gone = true; game.civ.saved += c.kind === 'ppl' ? 1 : 2; }
+}
+function civHashAdd(x, y, c) { const key = Math.floor(x / 20) + ',' + Math.floor(y / 20); let a = CIV.hash.get(key); if (!a) CIV.hash.set(key, a = []); a.push(c); }
+function civNear(x, y, r, fn) {
+  const x0 = Math.floor((x - r) / 20), x1 = Math.floor((x + r) / 20), y0 = Math.floor((y - r) / 20), y1 = Math.floor((y + r) / 20);
+  for (let i = x0; i <= x1; i++) for (let j = y0; j <= y1; j++) { const a = CIV.hash.get(i + ',' + j); if (a) for (const c of a) fn(c); }
+}
+function civKill(c) { if (c.dead || c.gone) return; c.dead = true; game.civ.lost += c.kind === 'ppl' ? 1 : 2; }
+function civStep(dt) {
+  if (!game.civ || !game.civ.total) return;
+  const k = game.k, fire = k.state === 'fire' && k.beam ? k.beam : null, stompR = K.stompR + 6;
+  for (let z = game.evac.length - 1; z >= 0; z--) if (game.t >= game.evac[z].until) game.evac.splice(z, 1);
+  // 位置をまとめて計算し、近傍検索用に登録
+  CIV.hash.clear();
+  const all = [];
+  for (const c of CIV.cars) if (!c.dead && !c.gone) { const p = civPos(c); c.x = p.x; c.y = p.y; c.hx = p.hx; c.hy = p.hy; civHashAdd(p.x, p.y, c); all.push(c); }
+  for (const c of CIV.ppl) if (!c.dead && !c.gone) { const p = civPos(c); c.x = p.x; c.y = p.y; c.hx = p.hx; c.hy = p.hy; civHashAdd(p.x, p.y, c); all.push(c); }
+  const ground = game.units.filter(u => !u.dead && !TYPES[u.type].fly);
+  for (const c of all) {
+    const dk = Math.hypot(c.x - k.x, c.y - k.y);
+    // 怪獣による事故（踏みつけ・熱線）
+    if (dk < stompR || (fire && inBeam(c, fire))) { civKill(c); continue; }
+    // 避難誘導の範囲に入ったら、怪獣と反対方向の出口へ
+    if (c.mode !== 'evac') for (const z of game.evac) if (Math.hypot(c.x - z.x, c.y - z.y) < z.r) { c.mode = 'evac'; c.ex = z.ex; c.ey = z.ey; break; }
+    if (c.mode === 'idle' && dk < PANIC_R) c.mode = 'panic';
+    const V3 = CIV_V[c.kind];
+    let v = V3[c.mode === 'idle' ? 0 : c.mode === 'panic' ? 1 : 2];
+    if (c.kind === 'ppl') {
+      if (c.mode === 'panic') c.off = Math.max(0, c.off - dt * 2);   // あわてて車道へあふれる
+      c.ph += dt * v * 4;
+    } else {
+      // 車：前の車や部隊が近いと止まる（渋滞）。長く詰まったら少しずつ進む
+      let block = false;
+      civNear(c.x, c.y, 10, o => { if (block || o === c || o.kind === 'ppl') return; const rx = o.x - c.x, ry = o.y - c.y, ahead = rx * c.hx + ry * c.hy; if (ahead > 0 && ahead < (c.kind === 'bus' ? 10 : 7) && Math.abs(rx * -c.hy + ry * c.hx) < 2.2) block = true; });
+      if (!block) for (const u of ground) { const rx = u.x - c.x, ry = u.y - c.y, ahead = rx * c.hx + ry * c.hy; if (ahead > -2 && ahead < 14 && Math.abs(rx * -c.hy + ry * c.hx) < 6) { block = true; break; } }
+      if (block) { c.wait += dt; v = c.wait > 5 ? v * .15 : 0; } else c.wait = 0;
+    }
+    c.s += v * dt;
+    if (c.s >= c.len) civNext(c);
+  }
+  // 部隊が人混み・渋滞に阻まれた度合い（unitAI の地上部隊の速さに掛ける）
+  for (const u of ground) {
+    let n = 0; civNear(u.x, u.y, 12, o => { if (Math.hypot(o.x - u.x, o.y - u.y) < (o.kind === 'ppl' ? 9 : 12)) n += o.kind === 'ppl' ? 1 : 2.5; });
+    u.civSlow = Math.max(.3, 1 - n * .09);
+    u.jamT = u.civSlow < .6 ? (u.jamT || 0) + dt : 0;
+    if (u.jamT > 4 && !game.headless && game.t - (game.jamMsgT || -99) > 30) { game.jamMsgT = game.t; op(`${u.name}、逃げる住民と車で前に進めません！ 避難指示で道を空けてください`, 1, 'hi'); }
+  }
+  // 避難の進み具合の報告
+  const ev = (game.civ.saved) / game.civ.total;
+  for (const m of [.25, .5, .75]) if (ev >= m && !(game.evMs >= m)) { game.evMs = m; op(`住民の避難、${Math.round(m * 100)}%完了しました`, 0, 'good'); }
+}
+// 避難指示：地点のまわり EVAC_R m の住民と車を、怪獣と反対側の出口へ誘導する（同時に EVAC_MAX か所まで、EVAC_DUR 秒）
+let pendingEvac = false;
+function evacAt(x, y) {
+  if (!game || game.state !== 'run') return false;
+  pendingEvac = false;
+  if (game.evac.length >= EVAC_MAX) { hint(`避難誘導は同時に${EVAC_MAX}か所まで（残り${Math.ceil(game.evac[0].until - game.t)}秒で空きます）`); renderSup(); return false; }
+  const k = game.k, d = Math.hypot(x - k.x, y - k.y) || 1, ex = x + (x - k.x) / d * (HALF + 300), ey = y + (y - k.y) / d * (HALF + 300);
+  game.evac.push({ x, y, r: EVAC_R, until: game.t + EVAC_DUR, ex, ey });
+  const dir = dirOf(x, y);
+  logMsg(`避難指示：目標の${dir}側の住民を誘導`);
+  op(`了解、${dir}地区の避難誘導を開始します。住民と車を怪獣から遠ざけます`, 1);
+  hint(`避難誘導中（${EVAC_DUR}秒、同時に${EVAC_MAX}か所まで）`); renderSup();
+  return true;
+}
+
+/* ===== 民間人の描画（見た目だけ） ===== */
+const life = { group: new THREE.Group(), meshes: {}, trains: [] };
+scene.add(life.group);
+function mergeParts(parts) {
+  const gs = parts.map(g => g.index ? g.toNonIndexed() : g); let n = 0; for (const g of gs) n += g.attributes.position.count;
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3); let o = 0;
+  for (const g of gs) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); o += g.attributes.position.count; }
+  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); return out;
+}
+const bx = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+const wheel = (x, z, r = .34) => new THREE.CylinderGeometry(r, r, .26, 10).rotateZ(Math.PI / 2).translate(x, r, z);
+const GEO = {
+  carBody: () => mergeParts([bx(1.8, .7, 4.4, 0, .62, 0), bx(1.6, .1, 2.1, 0, 1.53, -.25), bx(1.74, .18, .5, 0, .92, 1.95)]),
+  carDark: () => mergeParts([bx(1.62, .55, 2.2, 0, 1.22, -.25), wheel(.82, 1.35), wheel(-.82, 1.35), wheel(.82, -1.35), wheel(-.82, -1.35), bx(1.82, .16, 4.42, 0, .3, 0)]),
+  carHead: () => mergeParts([bx(.36, .14, .06, .58, .78, 2.21), bx(.36, .14, .06, -.58, .78, 2.21)]),
+  carTail: () => mergeParts([bx(.34, .14, .06, .62, .8, -2.21), bx(.34, .14, .06, -.62, .8, -2.21)]),
+  busBody: () => mergeParts([bx(2.5, 2.4, 11, 0, 1.55, 0)]),
+  busDark: () => mergeParts([bx(2.54, .95, 9.6, 0, 2.05, -.4), bx(2.3, 1.1, .08, 0, 2.0, 5.51), wheel(1.1, 3.6, .5), wheel(-1.1, 3.6, .5), wheel(1.1, -3.4, .5), wheel(-1.1, -3.4, .5)]),
+  pTorso: () => mergeParts([new THREE.CylinderGeometry(.2, .24, .66, 8).translate(0, 1.13, 0), bx(.56, .12, .2, 0, 1.4, 0)]),
+  pHead: () => new THREE.SphereGeometry(.14, 10, 8).translate(0, 1.62, 0),
+  pLeg: () => bx(.15, .82, .17, 0, -.41, 0),           // 腰（原点）から下へ
+  tBody: () => mergeParts([bx(2.9, 3.0, 19.4, 0, 2.15, 0), bx(2.5, .25, 18.8, 0, 3.75, 0)]),
+  tDark: () => mergeParts([bx(2.96, .82, 16.8, 0, 2.65, 0), bx(2.4, 1.0, .1, 0, 2.7, 9.72), bx(2.4, 1.0, .1, 0, 2.7, -9.72), bx(2.2, .7, 2.6, 0, .55, 6.6), bx(2.2, .7, 2.6, 0, .55, -6.6)]),
+  tStripe: () => mergeParts([bx(2.98, .3, 19.5, 0, 1.85, 0)]),
+};
+const lam = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
+function instMesh(name, geo, mat, n, colored) {
+  const m = new THREE.InstancedMesh(geo, mat, Math.max(1, n)); m.count = n; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  life.group.add(m); life.meshes[name] = m; return m;
+}
+const CIV_SC = { car: 1.25, bus: 1.15, ppl: 1.7, train: 1 };   // 地図の縮尺で見えるよう、少しだけ大きく描く
 function buildLife() {
   for (const m of [...life.group.children]) { life.group.remove(m); m.geometry.dispose(); }
-  life.cars = []; life.ppl = []; life.trains = [];
-  let L; try { L = collectLines(); } catch (e) { L = { roads: [], rails: [] }; }
-  life.roads = L.roads; life.rails = L.rails;
-  const nar = NARROW(), nCar = life.roads.length ? (nar ? 90 : 170) : 0, nPpl = life.roads.length ? (nar ? 160 : 320) : 0;
-  const CAR_COL = [0xf2f2f2, 0x1d1f24, 0xb8bcc2, 0x8a1c1c, 0x2a4f8f, 0xd9c9a0, 0xf2f2f2, 0x5a5f66];
-  if (nCar) {
-    life.carMesh = instMesh(new THREE.BoxGeometry(2.0, 1.5, 4.6).translate(0, .75, 0), new THREE.MeshLambertMaterial(), nCar);
-    for (let i = 0; i < nCar; i++) {
-      const rd = life.roads[Math.floor(Math.random() * life.roads.length)];
-      life.cars.push({ rd, s: Math.random() * rd.len, dir: Math.random() < .5 ? 1 : -1, v: 8 + Math.random() * 6, panic: 0, dead: false });
-      life.carMesh.setColorAt(i, new THREE.Color(CAR_COL[i % CAR_COL.length]));
-    }
-  }
-  if (nPpl) {
-    life.pplMesh = instMesh(new THREE.CylinderGeometry(.35, .35, 1.7, 5).translate(0, .85, 0), new THREE.MeshLambertMaterial(), nPpl);
-    const PC = [0x30343b, 0xe8e2d6, 0x7a2e2e, 0x2f4f7f, 0x6b6b6b, 0xc9a26b];
-    for (let i = 0; i < nPpl; i++) {
-      const rd = life.roads[Math.floor(Math.random() * life.roads.length)], p = posAt(rd, Math.random() * rd.len), side = Math.random() < .5 ? 1 : -1;
-      life.ppl.push({ x: p.x - p.dy * 7 * side, y: p.y + p.dx * 7 * side, vx: (Math.random() - .5), vy: (Math.random() - .5), dead: false, ph: Math.random() * 6 });
-      life.pplMesh.setColorAt(i, new THREE.Color(PC[i % PC.length]));
-    }
-  }
-  const rails = life.rails.filter(r => r.len > 250).sort((a, b) => b.len - a.len).slice(0, 3);
-  if (rails.length) {
-    const CARS = 8, n = rails.length * CARS;
-    life.trainMesh = instMesh(new THREE.BoxGeometry(2.9, 3.6, 19.5).translate(0, 1.9, 0), new THREE.MeshLambertMaterial(), n);
-    const TC = [0xe9eef2, 0xc9d6c2, 0xdde3ea];
-    rails.forEach((rl, i) => {
-      life.trains.push({ rl, s: Math.random() * rl.len, dir: Math.random() < .5 ? 1 : -1, v: 16, stop: false, dead: false, cars: CARS, base: i * CARS, tilt: [] });
-      for (let c = 0; c < CARS; c++) life.trainMesh.setColorAt(i * CARS + c, new THREE.Color(TC[i % TC.length]));
-    });
-  }
-  for (const m of [life.carMesh, life.pplMesh, life.trainMesh]) if (m && m.instanceColor) m.instanceColor.needsUpdate = true;
+  life.meshes = {}; life.trains = [];
+  const cars = CIV.cars.filter(c => c.kind === 'car'), buses = CIV.cars.filter(c => c.kind === 'bus'), ppl = CIV.ppl;
+  const CAR_COL = [0xf4f4f4, 0x1d1f24, 0xb8bcc2, 0x9a1f1f, 0x274f96, 0xd8c8a0, 0xf4f4f4, 0x50565e, 0xe8e8e8, 0x2f6b4f];
+  instMesh('carBody', GEO.carBody(), lam(0xffffff), cars.length); instMesh('carDark', GEO.carDark(), lam(0x1b2027), cars.length);
+  instMesh('carHead', GEO.carHead(), new THREE.MeshBasicMaterial({ color: 0xfff4d6 }), cars.length); instMesh('carTail', GEO.carTail(), new THREE.MeshBasicMaterial({ color: 0xd6201c }), cars.length);
+  cars.forEach((c, i) => life.meshes.carBody.setColorAt(i, new THREE.Color(CAR_COL[i % CAR_COL.length])));
+  instMesh('busBody', GEO.busBody(), lam(0xffffff), buses.length); instMesh('busDark', GEO.busDark(), lam(0x1b2027), buses.length);
+  buses.forEach((c, i) => life.meshes.busBody.setColorAt(i, new THREE.Color([0x2a8f5a, 0xe7e2d2, 0x2c6fb4][i % 3])));
+  const CLO = [0x2e3440, 0xe8e2d6, 0x8b2e2e, 0x2f4f7f, 0x6b6b6b, 0xc9a26b, 0x3f6b4a, 0xd88a3a];
+  instMesh('pTorso', GEO.pTorso(), lam(0xffffff), ppl.length); instMesh('pHead', GEO.pHead(), lam(0xe6c2a0), ppl.length);
+  instMesh('pLegL', GEO.pLeg(), lam(0x2a2d33), ppl.length); instMesh('pLegR', GEO.pLeg(), lam(0x2a2d33), ppl.length);
+  ppl.forEach((c, i) => life.meshes.pTorso.setColorAt(i, new THREE.Color(CLO[i % CLO.length])));
+  // 列車：8両編成を最大3本
+  const CARS = 8, nT = CIV.rails.length * CARS;
+  instMesh('tBody', GEO.tBody(), lam(0xeef1f4), nT); instMesh('tDark', GEO.tDark(), lam(0x1e252d), nT); instMesh('tStripe', GEO.tStripe(), lam(0xffffff), nT);
+  const TS = [0x2fa84f, 0xe8742a, 0x2a6fd1];
+  CIV.rails.forEach((rl, i) => {
+    life.trains.push({ rl, s: rl.len * (.2 + .6 * Math.random()), dir: Math.random() < .5 ? 1 : -1, v: 15, stop: false, cars: CARS, base: i * CARS, tilt: [] });
+    for (let c = 0; c < CARS; c++) life.meshes.tStripe.setColorAt(i * CARS + c, new THREE.Color(TS[i % TS.length]));
+  });
+  for (const m of Object.values(life.meshes)) { if (m.instanceColor) m.instanceColor.needsUpdate = true; for (let i = 0; i < m.count; i++) m.setMatrixAt(i, ZERO_M); m.instanceMatrix.needsUpdate = true; }
 }
-const _o = new THREE.Object3D(), SC_V = 1.6;   // 地図の縮尺で見えるよう、車・人・列車は少し大きく描く
-function setInst(mesh, i, x, y, yaw, s = SC_V, h = 0, tiltZ = 0) {
-  _o.position.set(x, h, -y); _o.rotation.set(0, yaw, tiltZ); _o.scale.setScalar(s); _o.updateMatrix(); mesh.setMatrixAt(i, _o.matrix);
-}
-function hideInst(mesh, i) { _o.scale.setScalar(0); _o.updateMatrix(); mesh.setMatrixAt(i, _o.matrix); }
+const ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
+function baseMat(x, y, yaw, sc, h = 0, tilt = 0) { _e.set(0, yaw, tilt, 'YXZ'); _q.setFromEuler(_e); _p.set(x, h, -y); _s.setScalar(sc); return _m.compose(_p, _q, _s); }
 function lifeTick(dt) {
   if (!game || game.headless || !life.group.children.length) return;
-  dt = Math.min(dt, .1) * (game.state === 'run' ? speed : 1);
-  const k = game.k, fire = k.state === 'fire' && k.beam ? k.beam : null, stomp = K.stompR + 8;
-  const hitBy = (x, y) => Math.hypot(x - k.x, y - k.y) < stomp || (fire && inBeam({ x, y }, fire));
-  // 車：怪獣が近いと速度を上げ、向かっている車はUターンして逃げる
-  life.cars.forEach((c, i) => {
-    if (c.dead) return;
-    let p = posAt(c.rd, c.s); const d = Math.hypot(p.x - k.x, p.y - k.y);
-    if (d < 320) { c.panic = 1; const toK = (k.x - p.x) * p.dx * c.dir + (k.y - p.y) * p.dy * c.dir; if (toK > 0 && d < 260 && !c.turned) { c.dir = -c.dir; c.turned = true; } }
-    c.s += c.dir * (c.panic ? 17 : c.v) * dt;
-    if (c.s < 0 || c.s > c.rd.len) {
-      // 道の端：怪獣から遠い別の道へ移る
-      const far = life.roads.filter(r => { const q = posAt(r, r.len / 2); return Math.hypot(q.x - k.x, q.y - k.y) > 300; });
-      c.rd = (far.length ? far : life.roads)[Math.floor(Math.random() * (far.length || life.roads.length))]; c.s = c.dir > 0 ? 0 : c.rd.len; c.turned = false;
-    }
-    p = posAt(c.rd, c.s);
-    const x = p.x - p.dy * 2.2 * c.dir, y = p.y + p.dx * 2.2 * c.dir;
-    if (game.state === 'run' && hitBy(x, y)) { c.dead = true; hideInst(life.carMesh, i); if (Math.random() < .3) boom(V(x, y, 3), 8); return; }
-    setInst(life.carMesh, i, x, y, yawOf(p.dx * c.dir, p.dy * c.dir));
+  const M = life.meshes; let ci = 0, bi = 0;
+  for (const c of CIV.cars) {
+    const bus = c.kind === 'bus', i = bus ? bi++ : ci++, ms = bus ? [M.busBody, M.busDark] : [M.carBody, M.carDark, M.carHead, M.carTail];
+    if (c.dead || c.gone || c.x === undefined) { for (const m of ms) m.setMatrixAt(i, ZERO_M); continue; }
+    const mt = baseMat(c.x, c.y, yawOf(c.hx, c.hy), bus ? CIV_SC.bus : CIV_SC.car);
+    for (const m of ms) m.setMatrixAt(i, mt);
+  }
+  CIV.ppl.forEach((c, i) => {
+    if (c.dead || c.gone || c.x === undefined) { for (const m of [M.pTorso, M.pHead, M.pLegL, M.pLegR]) m.setMatrixAt(i, ZERO_M); return; }
+    const run = c.mode !== 'idle', bob = Math.abs(Math.sin(c.ph)) * (run ? .12 : .04), mt = baseMat(c.x, c.y, yawOf(c.hx, c.hy), CIV_SC.ppl, bob);
+    M.pTorso.setMatrixAt(i, mt); M.pHead.setMatrixAt(i, mt);
+    const sw = Math.sin(c.ph) * (run ? .8 : .45);
+    for (const [m, s, dx] of [[M.pLegL, 1, .1], [M.pLegR, -1, -.1]]) { _m2.makeRotationX(sw * s); _m2.setPosition(dx, .82, 0); m.setMatrixAt(i, _m.clone().multiply(_m2)); baseMat(c.x, c.y, yawOf(c.hx, c.hy), CIV_SC.ppl, bob); }
   });
-  // 人：ふだんはぶらぶら歩き、怪獣が近いと反対方向へ走る
-  life.ppl.forEach((m, i) => {
-    if (m.dead) return;
-    const dx = m.x - k.x, dy = m.y - k.y, d = Math.hypot(dx, dy) || 1;
-    if (d < 380 && game.state === 'run') { m.vx = dx / d * 4.5; m.vy = dy / d * 4.5; }
-    else if (Math.random() < dt * .3) { m.vx = (Math.random() - .5) * 2.6; m.vy = (Math.random() - .5) * 2.6; }
-    m.x += m.vx * dt; m.y += m.vy * dt; m.ph += dt * 9;
-    if (game.state === 'run' && hitBy(m.x, m.y)) { m.dead = true; hideInst(life.pplMesh, i); return; }
-    setInst(life.pplMesh, i, m.x, m.y, Math.atan2(m.vx, -m.vy), SC_V, Math.abs(Math.sin(m.ph)) * .25);
-  });
-  // 列車：線路を往復。怪獣が近づくと急停車し、踏まれると脱線
+  // 列車：線路を往復。怪獣が近づくと急停車し、踏まれたり熱線を受けたりすると脱線（見た目だけ）
+  const k = game.k, step_ = Math.min(dt, .1) * (game.state === 'run' ? speed : 1), fire = k.state === 'fire' && k.beam ? k.beam : null;
   for (const t of life.trains) {
-    if (t.dead) { continue; }
-    const head = posAt(t.rl, t.s), dk = Math.hypot(head.x - k.x, head.y - k.y);
-    if (dk < 200 && game.state === 'run') t.stop = true;
-    if (!t.stop) { t.s += t.dir * t.v * dt; if (t.s < 0 || t.s > t.rl.len) { t.dir = -t.dir; t.s = clamp(t.s, 0, t.rl.len); } }
+    const head = posAt(t.rl, t.s);
+    if (game.state === 'run' && Math.hypot(head.x - k.x, head.y - k.y) < 220) t.stop = true;
+    if (!t.stop) { t.s += t.dir * t.v * step_; if (t.s < 0 || t.s > t.rl.len) { t.dir = -t.dir; t.s = clamp(t.s, 0, t.rl.len); } }
     for (let c = 0; c < t.cars; c++) {
-      const s = t.s - t.dir * c * 20.5, p = posAt(t.rl, s);
-      if (game.state === 'run' && hitBy(p.x, p.y) && !t.tilt[c]) { t.tilt[c] = (Math.random() < .5 ? -1 : 1) * (.6 + Math.random() * .5); if (Math.random() < .5) boom(V(p.x, p.y, 4), 14); }
-      setInst(life.trainMesh, t.base + c, p.x, p.y, yawOf(p.dx, p.dy), SC_V * .85, 0, t.tilt[c] || 0);
+      const s = t.s - t.dir * c * 20, p = posAt(t.rl, s);
+      if (game.state === 'run' && !t.tilt[c] && (Math.hypot(p.x - k.x, p.y - k.y) < K.stompR + 12 || (fire && inBeam(p, fire)))) { t.tilt[c] = (Math.random() < .5 ? -1 : 1) * (.7 + Math.random() * .5); boom(V(p.x, p.y, 4), 14); }
+      const mt = baseMat(p.x, p.y, yawOf(p.dx, p.dy), CIV_SC.train, 0, t.tilt[c] || 0);
+      for (const m of [M.tBody, M.tDark, M.tStripe]) m.setMatrixAt(t.base + c, mt);
     }
   }
-  for (const m of [life.carMesh, life.pplMesh, life.trainMesh]) if (m) m.instanceMatrix.needsUpdate = true;
+  for (const m of Object.values(M)) m.instanceMatrix.needsUpdate = true;
 }
 
 function kill(b) {
@@ -1059,7 +1217,9 @@ function newGame(firstTime) {
   $('#rain').classList.toggle('on', cond.id === 'storm'); $('.side').classList.remove('autop');
   if (cond.id === 'armor') addArmor(k.obj);
   k.finalN = 0;
-  document.querySelectorAll('#sup .tb').forEach(b => { b.title = supInfo(b.dataset.s).t; });
+  document.querySelectorAll('#sup .tb').forEach(b => { if (b.dataset.s !== 'evac') b.title = supInfo(b.dataset.s).t; });
+  buildCiv(); if (!simBuilding) buildLife();
+  pendingEvac = false;
 }
 
 /* ===== シミュレーション（判定はすべてここ。見た目は syncVisuals） ===== */
@@ -1156,6 +1316,7 @@ function unitAI(u, dt) {
   }
   tx = clamp(tx, -HALF - 150, HALF + 150); ty = clamp(ty, -HALF - 150, HALF + 150);
   if (order === 'attack') sp *= K.atkSpeed;
+  if (!T.fly) sp *= (u.civSlow || 1);   // 逃げる住民・車に阻まれる
   moveToward(u, tx, ty, sp, dt);
   u.cd -= dt;
   if (u.cd <= 0 && order !== 'retreat' && d <= T.range && !(T.los && blocked(u.x, u.y, k.x, k.y, BLOCK_H))) {
@@ -1393,6 +1554,7 @@ function step(dt) {
   for (let n = game.bombs.length - 1; n >= 0; n--) if (game.t >= game.bombs[n].at) { game.bombs.splice(n, 1); bombHit(); }
   for (let n = game.smokes.length - 1; n >= 0; n--) if (game.t >= game.smokes[n].until) { const sm = game.smokes[n]; if (sm.obj) world.remove(sm.obj); game.smokes.splice(n, 1); }
   for (const u of game.units) if (u.temp && !u.dead && game.t >= u.until) { u.dead = true; u.why = 'gone'; world.remove(u.obj); logMsg('増援戦車が任務を終えて帰還'); if (!game.headless) renderUnits(); }
+  civStep(dt);
   for (const u of game.units) if (!u.dead) unitAI(u, dt);
   kaijuAI(dt);
   if (game.state !== 'run') return;
@@ -1509,6 +1671,17 @@ function drawTac() {
     ctx.strokeStyle = 'rgba(255,59,48,.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(kx0, ky0); ctx.lineTo(zx, zy); ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle = '#ff6b60'; ctx.font = '700 11px "Noto Sans JP",sans-serif'; ctx.textAlign = 'center'; ctx.fillText('予測進路', (kx0 + zx) / 2, (ky0 + zy) / 2 - 6);
   }
+  // 民間人（灰色の点）と車（白い点）、避難誘導の範囲（緑）
+  ctx.fillStyle = 'rgba(200,205,212,.55)';
+  for (const c of CIV.ppl) if (!c.dead && !c.gone && c.x !== undefined) { const [x, y] = P(c.x, c.y); ctx.fillRect(x - .6, y - .6, 1.3, 1.3); }
+  ctx.fillStyle = 'rgba(255,255,255,.85)';
+  for (const c of CIV.cars) if (!c.dead && !c.gone && c.x !== undefined) { const [x, y] = P(c.x, c.y); ctx.fillRect(x - 1, y - 1, 2, 2); }
+  for (const z of game.evac || []) {
+    const [zx, zy] = P(z.x, z.y);
+    ctx.strokeStyle = 'rgba(52,199,89,.9)'; ctx.fillStyle = 'rgba(52,199,89,.12)'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.arc(zx, zy, z.r * SC, 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#7dffb0'; ctx.font = '700 10px "Noto Sans JP",sans-serif'; ctx.textAlign = 'center'; ctx.fillText('避難 ' + Math.ceil(z.until - game.t), zx, zy + 4);
+  }
   const [gx, gy] = P(0, 0);
   ctx.strokeStyle = '#ffc533'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(gx, gy, 40 * SC + 4, 0, 7); ctx.stroke();
   ctx.fillStyle = '#ffc533'; ctx.font = '700 11px "Noto Sans JP",sans-serif'; ctx.textAlign = 'center'; ctx.fillText('目標', gx, gy + 4);
@@ -1559,6 +1732,7 @@ function tacPoint(ev) { const r = cv.getBoundingClientRect(), px = ev.clientX - 
 cv.addEventListener('pointerdown', ev => {
   if (!game) return;
   const p = tacPoint(ev);
+  if (pendingEvac) { evacAt(p.x, p.y); $('#depEvac').classList.remove('on'); return; }
   if (game.deploy) {
     const h0 = game.units.filter(u => !u.dead).map(u => ({ u, d: Math.hypot(P(u.x, u.y)[0] - p.px, P(u.x, u.y)[1] - p.py) })).sort((a, b) => a.d - b.d)[0];
     if (h0 && h0.d < 16) { selUnit = h0.u; setGroupUI(); hint(`${h0.u.name}を選択。置きたい場所をタップ`); return; }
@@ -1604,6 +1778,7 @@ function dodgeInBeam() {
 }
 /* ===== 支援要請（回数限定） ===== */
 function supportCall(kind, x, y) {
+  if (kind === 'evac') { if (!game || game.state !== 'run') return false; pendingEvac = !pendingEvac; pendingSmoke = false; pendingMove = false; renderSup(); setGroupUI(); hint(pendingEvac ? '避難指示：作戦マップか3D画面で、避難させたい地区をタップ' : '避難指示をやめました'); return false; }
   if (!game || game.state !== 'run' || !(game.sup[kind] > 0)) return false;
   if (kind === 'smoke' && x == null) { pendingSmoke = !pendingSmoke; pendingMove = false; renderSup(); setGroupUI(); hint(pendingSmoke ? '煙幕：作戦マップか3D画面で、煙を張る地点をタップ' : '煙幕の要請をやめました'); return false; }
   game.sup[kind]--; game.supUsed.push(kind + '@' + Math.round(game.t));
@@ -1658,6 +1833,7 @@ function renderSup() {
   const run = game.state === 'run';
   document.querySelectorAll('#sup .tb').forEach(b => {
     const kd = b.dataset.s, n = game.sup[kd];
+    if (kd === 'evac') { b.querySelector('b').textContent = `${(game.evac || []).length}/${EVAC_MAX}`; b.disabled = !run; b.classList.toggle('on', pendingEvac); return; }
     b.querySelector('b').textContent = n;
     b.disabled = !run || !n;
     b.classList.toggle('on', kd === 'smoke' && pendingSmoke);
@@ -1691,7 +1867,7 @@ function issueMove(x, y, us = selected(), label = who()) {
   us.forEach((u, n) => { u.order = 'move'; const a = n / us.length * Math.PI * 2; u.target = { x: x + (us.length > 1 ? Math.cos(a) * 25 : 0), y: y + (us.length > 1 ? Math.sin(a) * 25 : 0) }; });
   setGroupUI(); hint(`${label}を指定地点へ移動`); logMsg(`${label}：地点へ移動`);
 }
-map.on('click', e => { if (game && game.deploy) { if (placeUnits(selected(), ...lngLatToXY(e.lngLat))) hint(`${selUnit ? selUnit.name : GLABEL[selGroup]}を配置しました`); return; } if (game && pendingSmoke) supportCall('smoke', ...lngLatToXY(e.lngLat)); else if (game && pendingMove) issueMove(...lngLatToXY(e.lngLat)); });
+map.on('click', e => { if (game && pendingEvac) { evacAt(...lngLatToXY(e.lngLat)); $('#depEvac').classList.remove('on'); return; } if (game && game.deploy) { if (placeUnits(selected(), ...lngLatToXY(e.lngLat))) hint(`${selUnit ? selUnit.name : GLABEL[selGroup]}を配置しました`); return; } if (game && pendingSmoke) supportCall('smoke', ...lngLatToXY(e.lngLat)); else if (game && pendingMove) issueMove(...lngLatToXY(e.lngLat)); });
 
 function renderUnits() {
   if (!game) return;
@@ -1717,6 +1893,7 @@ function uiTick() {
   $('#kTurn').style.width = (run ? Math.min(100, k.backAcc / K.turnAt * 100) : 0) + '%';
   $('#kTurnTxt').textContent = run ? `${Math.round(Math.min(k.backAcc, K.turnAt))} / ${K.turnAt}` : '';
   $('#dmg').textContent = Math.round(deadArea / totalArea * 100) + '%';
+  $('#evr').textContent = game.civ && game.civ.total ? `避難 ${Math.round(game.civ.saved / game.civ.total * 100)}%` : '';
   $('#pchip').classList.toggle('on', run && speed === 0 && $('#brief').hidden && !game.deploy);
   $('#pchip').classList.toggle('autop', !!game.autoPaused);
   $('#pchip span').textContent = game.autoPaused ? '赤いボタン「帯の中を退避」で再開します' : '一時停止中（指示は出せます）';
@@ -1812,6 +1989,7 @@ ${beamLine()}
 <b>今回の条件</b> ${esc(game.cond.name)}（${esc(game.cond.desc)}）
 <b>得点</b> ${Math.round(sc.s)}（減点：${pen}${sc.bonus ? `／加点：見切り${game.mikiri}回 +${sc.bonus}` : ''}）
 <b>支援要請</b> ${supLine()}
+<b>民間人</b> ${game.civ && game.civ.total ? `避難完了 ${Math.round(game.civ.saved / game.civ.total * 100)}%（逃げ遅れ ${game.civ.lost}人）※得点には含みません` : '—'}
 ${next}
 <b>次の一手</b> ${esc(nextTip(true))}`, saveBest(sc.rank, sc.t, Math.round(sc.s)));
   } else {
@@ -1826,6 +2004,7 @@ ${next}
 <b>怪獣の残り体力</b> ${Math.max(0, Math.round(game.k.hp))}　<b>都市被害</b> ${sc.dmg}%
 ${beamLine()}
 <b>今回の条件</b> ${esc(game.cond.name)}（${esc(game.cond.desc)}）
+<b>民間人</b> ${game.civ && game.civ.total ? `避難完了 ${Math.round(game.civ.saved / game.civ.total * 100)}%（逃げ遅れ ${game.civ.lost}人）※得点には含みません` : '—'}
 <b>次の一手</b> ${esc(nextTip(false))}`, '');
   }
 }
@@ -2024,7 +2203,7 @@ function intelHTML() {
   return `<h3>敵情報（戦況オペレーター 早瀬より）</h3>
     <div>巨大怪獣<b>ザグルム</b>、防衛目標の<b>${dirOf(k.x, k.y)}約${Math.round(d)}m</b>に上陸。目標へ直進中、到達予測は<b>約${Math.floor(eta / 60)}分${Math.round(eta % 60)}秒</b>（建物を壊しながら進みます）。</div>
     <div>体力<b>${K.hp}</b>。背中が光ると<b>熱線</b>、背後から撃たれ続けると振り向いて反撃。体力60%で激昂し<b>薙ぎ払い</b>、25%で防衛目標へ<b>大熱線</b>を溜めます。</div>
-    <div>今回の個体は「<b>${esc(game.cond.name)}</b>」。部隊は開始前に配置できます。<b>側面</b>に置くと背後を取りやすく、<b>予測進路の正面</b>は熱線に狙われやすい位置です。</div>`;
+    <div>今回の個体は「<b>${esc(game.cond.name)}</b>」。周辺には逃げ遅れた住民と車がいて、地上部隊の進路をふさぐことがあります。<b>避難指示</b>で道を空けましょう（住民の被害は得点に含みません）。部隊は開始前に配置できます。<b>側面</b>に置くと背後を取りやすく、<b>予測進路の正面</b>は熱線に狙われやすい位置です。</div>`;
 }
 function enterDeploy() {
   game.deploy = true; setSpeedUI(0);
@@ -2074,6 +2253,7 @@ function deployDone() {
   hint(held ? '待ち伏せ中の部隊は「回り込み」「突撃」などで動かせます' : '作戦マップ：部隊のアイコンをタップで選択。');
 }
 $('#depGo').addEventListener('click', deployDone);
+$('#depEvac').addEventListener('click', () => { pendingEvac = !pendingEvac; $('#depEvac').classList.toggle('on', pendingEvac); hint(pendingEvac ? '避難指示：避難させたい地区をタップ（作戦開始と同時に誘導が始まります）' : '配置：部隊を選び、黄色い円の内側をタップ'); });
 $('#dep').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b && game && game.deploy) depPreset(b.dataset.p); });
 
 /* ===== テスト用フック（?mock または ?debug のときだけ） =====
@@ -2084,7 +2264,7 @@ if (MOCK || QS.has('debug')) {
     K, KB, CONDS, cond: null, TYPES, get game() { return game; }, start,
     order: (o, type = 'all') => order(o, game.units.filter(u => !u.dead && (type === 'all' || u.type === type)), GLABEL[type] || type),
     move: (x, y, type = 'all') => issueMove(x, y, game.units.filter(u => !u.dead && (type === 'all' || u.type === type)), GLABEL[type] || type),
-    setSpeed: s => setSpeedUI(s), tip: w => nextTip(w), shake, sfx, SND, map, fxs: { dust, collapseNear, fireball, smoke, flash, V }, dodge: () => dodgeInBeam(), banner: () => bannerAction(), support: (kd, x, y) => supportCall(kd, x, y), reseed: n => { seed = n; }, lite: on => { if (on !== undefined) { LITE = !!on; liteLock = true; } return LITE; },
+    setSpeed: s => setSpeedUI(s), xy2ll: (x, y) => xyToLngLat(x, y), evac: (x, y) => evacAt(x, y), tip: w => nextTip(w), shake, sfx, SND, map, fxs: { dust, collapseNear, fireball, smoke, flash, V }, dodge: () => dodgeInBeam(), banner: () => bannerAction(), support: (kd, x, y) => supportCall(kd, x, y), reseed: n => { seed = n; }, lite: on => { if (on !== undefined) { LITE = !!on; liteLock = true; } return LITE; },
     sim(policy, maxSec = 600) {
       simBuilding = true; newGame(); simBuilding = false; game.headless = true;
       const api = { order: this.order, move: this.move, dodge: this.dodge, banner: this.banner, support: this.support, game };
