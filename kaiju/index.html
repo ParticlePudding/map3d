@@ -284,6 +284,7 @@ button{font:inherit;color:inherit;cursor:pointer}
       <div class="sup" id="sup">
         <button class="tb" data-s="bomb" title="">航空爆撃<b>2</b></button>
         <button class="tb" data-s="smoke" title="">煙幕<b>2</b></button>
+        <button class="tb" data-s="loiter" title="">ドローン群<b>1</b></button>
         <button class="tb" data-s="reinf" title="">増援<b>1</b></button>
         <button class="tb" data-s="evac" title="地点のまわりの住民と車を、怪獣と反対側へ避難させる（同時に2か所まで）">避難指示<b>0/2</b></button>
       </div>
@@ -399,10 +400,12 @@ const STAGES = [
 const TYPES = {
   tank:    { label: '戦車',     hp: 100, speed: 14, range: 260, dmg: 30, cd: 3,   fly: false, los: true,  keep: 150, atkKeep: 100 },
   missile: { label: 'ミサイル車', hp: 80,  speed: 10, range: 380, dmg: 55, cd: 6,   fly: false, los: false, keep: 290, atkKeep: 200 },
-  jet:     { label: '戦闘機',   hp: 60,  speed: 55, range: 200, dmg: 22, cd: 1.8, fly: true,  los: false, keep: 175, atkKeep: 115 },
+  jet:     { label: '戦闘機',   hp: 60,  speed: 55, range: 200, dmg: 22, cd: 1.8, fly: true,  los: false, keep: 175, atkKeep: 115, alt: 140 },
+  drone:   { label: '無人攻撃機', hp: 45,  speed: 24, range: 420, dmg: 40, cd: 5.5, fly: true,  los: false, keep: 330, atkKeep: 260, alt: 95 },
+  laser:   { label: 'レーザー車', hp: 70,  speed: 9,  range: 320, dmg: 9,  cd: .6,  fly: false, los: true,  keep: 250, atkKeep: 190 },
 };
 const ORDERS = { auto: '自動', attack: '突撃', flank: '回り込み', move: '地点へ', cover: 'ビル陰', retreat: '退避' };
-const K = { stagAll: 1, bombStagMul: 1, dmgMul: 1, hp: 15500, speed: 2.5, rage: 1.45, tailR: 120, tailDmg: 18, tailCd: 3, biteR: 140, biteDmg: 18, biteCd: 3.5, beamCd: 30, beamCdRage: 19, cdVar: .4, gapMin: 4, gapMax: 16, charge: 3.5, beamLen: 480, beamW: 38, beamDmg: 120, stompR: 42,
+const K = { stagAll: 1, bombStagMul: 1, dmgMul: 1, hp: 23500, speed: 2.5, rage: 1.45, tailR: 120, tailDmg: 18, tailCd: 3, biteR: 140, biteDmg: 18, biteCd: 3.5, beamCd: 30, beamCdRage: 19, cdVar: .4, gapMin: 4, gapMax: 16, charge: 3.5, beamLen: 480, beamW: 38, beamDmg: 120, stompR: 42,
   backMul: 2.0, atkRate: 1.3, react: 0.8, turnAt: 600, coverR: 260, minGap: 6,
   qCharge: 3.0, qLen: 300, qW: 26, qDmg: 100, stagger: 4, staggerMul: 2.5, atkDur: 7, atkSpeed: 1.5,
   p2: .6, p3: .25, p2Speed: 1.25, p3Speed: 1.4,
@@ -430,11 +433,12 @@ function supInfo(kd) {
   if (kd === 'bomb') return { t: `${K.bombDelay}秒後に着弾し、怪獣を${K.bombStag}秒硬直させる。` + (K.bombCancel ? '熱線の予兆中なら溜めを止める。' : '熱線の溜めは止められない。') + (K.bombFinal ? '大熱線の溜め中なら阻止に大きく効く' : '大熱線の阻止にも効かない') + (K.bombStagMul !== 1 ? `。足止め中は攻撃${K.bombStagMul}倍` : ''),
     chg: K.bombDelay !== KB.bombDelay || K.bombStag !== KB.bombStag || K.bombCancel !== KB.bombCancel || K.stagAll !== KB.stagAll || K.bombFinal !== KB.bombFinal || K.bombStagMul !== KB.bombStagMul };
   if (kd === 'smoke') return { t: `作戦マップでタップした地点に、半径${K.smokeR}mの煙を${K.smokeDur}秒。煙を通る熱線をさえぎる`, chg: K.smokeR !== KB.smokeR || K.smokeDur !== KB.smokeDur };
+  if (kd === 'loiter') return { t: `徘徊型ドローン${game && game.cond && game.cond.id === 'storm' ? LOITER.nStorm : LOITER.n}機が${LOITER.delay}秒後から次々に突入（1機${LOITER.dmg}）。群れがいれば固まった所へ突っ込み、まとめて吹き飛ばす` + (game && game.cond && game.cond.id === 'storm' ? '。荒天で飛べる機数が減る' : ''), chg: !!(game && game.cond && game.cond.id === 'storm') };
   return { t: `撃破された部隊を1つ呼び戻す。損失がなければ臨時の戦車が${K.reinfDur}秒参戦`, chg: false };
 }
 const COND_Q = QS.get('cond');
-const SUPPLY = { bomb: 2, smoke: 2, reinf: 1 };
-const SUP_NAME = { bomb: '航空爆撃', smoke: '煙幕', reinf: '増援' };
+const SUPPLY = { bomb: 2, smoke: 2, loiter: 1, reinf: 1 };
+const SUP_NAME = { bomb: '航空爆撃', smoke: '煙幕', loiter: 'ドローン群', reinf: '増援' };
 
 /* ===== 地図 ===== */
 let stage = STAGES[0];
@@ -634,6 +638,7 @@ function makeUnit(type) {
   const g = new THREE.Group();
   const add = (geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); g.add(o); return o; };
   const B = (w, h, d) => new THREE.BoxGeometry(w, h, d), C = (r0, r1, h, s = 12) => new THREE.CylinderGeometry(r0, r1, h, s);
+  if (type === 'drone' || type === 'laser') return makeModern(type, g, add, B, C);
   if (type === 'tank') {
     const olive = mat(0x59613f), olive2 = mat(0x4b5236), dark = mat(0x26292a), metal = mat(0x3a3d3c, { metalness: .4 });
     add(B(3.2, .9, 7.0), olive2, 0, .95, 0);                               // 車体下部
@@ -1605,14 +1610,14 @@ function newGame(firstTime) {
   const k = { x: Math.cos(ang) * HALF, y: Math.sin(ang) * HALF, hp: K.hp, fx: -Math.cos(ang), fy: -Math.sin(ang), state: 'walk', tailT: 0, biteT: 0, beamT: 10 + rnd() * 8, chargeT: 0, backAcc: 0, backBy: new Map(), turnT: 0, fireT: 0, beam: null, obj: makeKaiju() };
   world.add(k.obj);
   game = { t: 0, state: 'run', k, units: [], lost: 0, backHits: 0, dealt: 0, events: [], beams: 0, beamHit: 0, beamDodge: 0, beamBlock: 0, turns: 0, lastBack: -9, phase: 1, lastFire: -99, bk: { normal: 0, quick: 0, sweep: 0, final: 0 }, finalBlocked: 0, finalFired: 0,
-    sup: { ...SUPPLY }, supUsed: [], bombs: [], smokes: [], mikiri: 0, chargeTime: 0, warnAt: [], gapNext: K.gapMin, resumeSpeed: 0, cond, mode: 'solo', foes: [], waves: [], radar: [] };
-  if (MODE === 'multi') multiInit(ang);
-  const plan = [['tank', '戦車1'], ['tank', '戦車2'], ['tank', '戦車3'], ['missile', 'ミサイル1'], ['missile', 'ミサイル2'], ['jet', '戦闘機1'], ['jet', '戦闘機2']];
+    sup: { ...SUPPLY }, supUsed: [], bombs: [], loiter: [], smokes: [], mikiri: 0, chargeTime: 0, warnAt: [], gapNext: K.gapMin, resumeSpeed: 0, cond, mode: 'solo', foes: [], waves: [], radar: [] };
+  if (MODE === 'multi') { multiInit(ang); game.sup.loiter = 2; }
+  const plan = [['tank', '戦車1'], ['tank', '戦車2'], ['tank', '戦車3'], ['missile', 'ミサイル1'], ['missile', 'ミサイル2'], ['jet', '戦闘機1'], ['jet', '戦闘機2'], ['drone', '無人機1'], ['drone', '無人機2'], ['laser', 'レーザー1']];
   if (MODE === 'multi') plan.splice(3, 0, ['tank', '戦車4']), plan.splice(6, 0, ['missile', 'ミサイル3']);
   plan.forEach(([type, name], n) => {
-    const T = TYPES[type], a = ang + (n - 3) * .6, r = (type === 'missile' ? 60 : 140) + rnd() * 50;
+    const T = TYPES[type], a = ang + (n - 3) * .6, r = (type === 'missile' || type === 'laser' ? 60 : 140) + rnd() * 50;
     const slot = { 戦車1: -1, 戦車2: 0, 戦車3: 1, 戦車4: 2, ミサイル1: -.5, ミサイル2: .5, ミサイル3: 1.5 }[name] || 0;
-    const u = { type, name, slot, hp: T.hp, x: Math.cos(a) * r, y: Math.sin(a) * r, order: 'auto', target: null, cd: rnd() * T.cd, dead: false, orbit: rnd() * 6.28, obj: makeUnit(type), h: T.fly ? 140 : 0 };
+    const u = { type, name, slot, hp: T.hp, x: Math.cos(a) * r, y: Math.sin(a) * r, order: 'auto', target: null, cd: rnd() * T.cd, dead: false, orbit: rnd() * 6.28, obj: makeUnit(type), h: T.fly ? T.alt : 0 };
     u.home = { x: u.x, y: u.y };
     world.add(u.obj); game.units.push(u);
     addTag(`<div class="bar"><i></i></div>`, () => u.dead ? null : { ll: xyToLngLat(u.x, u.y), up: T.fly ? 30 : 8 });
@@ -1738,15 +1743,12 @@ function unitAI(u, dt) {
   if (u.cd <= 0 && order !== 'retreat' && d <= T.range && !(T.los && blocked(u.x, u.y, k.x, k.y, BLOCK_H))) {
     u.cd = T.cd * (.9 + rnd() * .2) / (order === 'attack' ? K.atkRate : 1);
     if (k !== B) { hitFoe(u, k, T, order); return; }
-    const back = behind(u, k), dmg = Math.round(T.dmg * (back ? K.backMul : 1) * (order === 'attack' && (k.state === 'stagger' || (k.state === 'charge' && k.beam && k.beam.kind === 'final')) ? K.staggerMul : 1) * (k.state === 'stagger' ? K.stagAll * (k.stagBomb ? K.bombStagMul : 1) : 1) * K.dmgMul * (.9 + rnd() * .2));
+    const back = behind(u, k), dmg = Math.round(T.dmg * (back ? K.backMul : 1) * (order === 'attack' && (k.state === 'stagger' || (k.state === 'charge' && k.beam && k.beam.kind === 'final')) ? K.staggerMul : 1) * (k.state === 'stagger' ? K.stagAll * (k.stagBomb ? K.bombStagMul : 1) : 1) * K.dmgMul * wpnMul(u) * (.9 + rnd() * .2));
     k.hp -= dmg; game.dealt += dmg; u.dealt = (u.dealt || 0) + dmg;
     if (k.state === 'charge' && k.beam && k.beam.kind === 'final') k.finalAcc += dmg;
     if (back) { game.backHits++; game.lastBack = game.t; k.backAcc += dmg; k.backBy.set(u, (k.backBy.get(u) || 0) + dmg); }
     u.face = [k.x - u.x, k.y - u.y];
-    if (!game.headless) {
-      const from = V(u.x, u.y, u.h + (T.fly ? 0 : 14)), to = V(k.x, k.y, 80);
-      shot(from, to, u.type === 'missile' ? 0xffffff : 0xffe066, u.type === 'missile' ? 90 : 0, u.type === 'missile' ? 800 : 350).then(() => boom(to, 14));
-    }
+    if (!game.headless) fireFx(u, T, V(k.x, k.y, 80));
   }
 }
 function hurt(u, dmg, why = '') {
@@ -1972,6 +1974,7 @@ function step(dt) {
   game.t += dt;
   if (game.k.state === 'charge') game.chargeTime += dt;
   for (let n = game.bombs.length - 1; n >= 0; n--) if (game.t >= game.bombs[n].at) { game.bombs.splice(n, 1); bombHit(); }
+  if (game.loiter.length) loiterTick();
   for (let n = game.smokes.length - 1; n >= 0; n--) if (game.t >= game.smokes[n].until) { const sm = game.smokes[n]; if (sm.obj) world.remove(sm.obj); game.smokes.splice(n, 1); }
   for (const u of game.units) if (u.temp && !u.dead && game.t >= u.until) { u.dead = true; u.why = 'gone'; world.remove(u.obj); logMsg('増援戦車が任務を終えて帰還'); if (!game.headless) renderUnits(); }
   civStep(dt);
@@ -1983,6 +1986,108 @@ function step(dt) {
   if (game.units.every(u => u.dead)) return endGame(false, '全部隊が撃破された');
 }
 
+/* ===== 近代兵器：無人攻撃機・高出力レーザー車・徘徊型ドローン（支援要請） =====
+   判定は step / unitAI / hitFoe から呼ぶ。見た目は Math.random のみ */
+// 部隊の班分け：無人機は航空隊、レーザー車はミサイル隊（後方火力）と一緒に動かす
+const GRP = { tank: 'tank', missile: 'missile', jet: 'jet', drone: 'jet', laser: 'missile' };
+const grpOf = u => GRP[u.type] || u.type;
+// 兵器ごとの補正。レーザーは雨粒で光が散って減衰する（荒天で弱い）
+const wpnMul = u => u.type === 'laser' && game.cond && game.cond.id === 'storm' ? .55 : 1;
+const LOITER = { delay: 2, n: 10, nStorm: 6, gap: .55, dmg: 50, swarmR: 32 };
+
+function loiterCall() {
+  const n = game.cond.id === 'storm' ? LOITER.nStorm : LOITER.n;
+  game.loiter.push({ next: game.t + LOITER.delay, left: n });
+  logMsg(`徘徊型ドローン${n}機を発進！ ${LOITER.delay}秒後から上空から順に突入` + (n < LOITER.n ? '（荒天で一部が飛べない）' : ''));
+  if (!game.headless) { hint('ドローン群が向かっている…群れや怪獣へ次々に突入します'); sfx('bomb'); }
+}
+// 突入先：群れが固まっている所 → 大型の怪獣（ザグルム優先）
+function loiterTarget() {
+  if (isMulti()) {
+    const sw = swarmAlive();
+    if (sw.length >= 3) {
+      let best = null, bn = 0;
+      for (const s of sw) { let c = 0; for (const o of sw) if (Math.hypot(o.x - s.x, o.y - s.y) < LOITER.swarmR) c++; if (c > bn) { bn = c; best = s; } }
+      if (bn >= 3) return best;
+    }
+    return bombTarget();
+  }
+  return game.k;
+}
+function loiterTick() {
+  for (let i = game.loiter.length - 1; i >= 0; i--) {
+    const L = game.loiter[i];
+    if (game.t < L.next) continue;
+    L.next = game.t + LOITER.gap; L.left--;
+    const tg = loiterTarget();
+    if (tg && !(tg === game.k && game.k.dead)) {
+      if (tg.kind === 'swarm') { for (const s of swarmAlive()) if (Math.hypot(s.x - tg.x, s.y - tg.y) < LOITER.swarmR) foeHurt(s, 999); }
+      else if (tg === game.k) { tg.hp -= LOITER.dmg; game.dealt += LOITER.dmg; if (tg.state === 'charge' && tg.beam && tg.beam.kind === 'final') tg.finalAcc += LOITER.dmg; }
+      else foeHurt(tg, LOITER.dmg * 1.5);
+      if (!game.headless) diveFx(tg);
+    }
+    if (L.left <= 0) { game.loiter.splice(i, 1); logMsg('ドローン群の突入が完了'); }
+  }
+}
+// 上空から急降下して突入（小さな機体＋白い航跡）
+function diveFx(tg) {
+  const h = tg.kind === 'swarm' ? 4 : 70, a = Math.random() * Math.PI * 2;
+  const to = V(tg.x + (Math.random() - .5) * 20, tg.y + (Math.random() - .5) * 20, h), from = V(tg.x + Math.cos(a) * 180, tg.y + Math.sin(a) * 180, 260);
+  const m = new THREE.Mesh(DRONE_G, DRONE_M); world.add(m);
+  let last = from.clone(), tr = 0;
+  anim(700, t => {
+    const e = t * t; m.position.lerpVectors(from, to, e); m.lookAt(to);
+    if ((tr += 1) % 3 === 0 && !busy()) { const p = puff(0xdddddd, .45); p.position.copy(m.position); p.scale.setScalar(3); world.add(p); anim(600, q => { p.quaternion.copy(BB_Q); p.material.opacity = .45 * (1 - q); p.scale.setScalar(3 + q * 4); if (q >= 1) drop(p); }); }
+    last.copy(m.position);
+    if (t >= 1) { world.remove(m); boom(to, tg.kind === 'swarm' ? 22 : 18, 0xffb347); }
+  });
+}
+const DRONE_G = (() => { const g = new THREE.ConeGeometry(.9, 3.2, 6).rotateX(Math.PI / 2); return g; })(), DRONE_M = new THREE.MeshBasicMaterial({ color: 0x3a3f44 });
+// レーザーの光条（加算合成の細い棒が一瞬光る）
+const G_LZ = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true).translate(0, .5, 0).rotateX(Math.PI / 2);
+function laserFx(from, to) {
+  if (busy() && Math.random() < .5) return;
+  const m = new THREE.Mesh(G_LZ, new THREE.MeshBasicMaterial({ color: 0x9ff8ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  m.position.copy(from); m.lookAt(to); const L = from.distanceTo(to); world.add(m);
+  anim(220, t => { m.scale.set(.9 * (1 - t) + .2, .9 * (1 - t) + .2, L); m.material.opacity = 1 - t; if (t >= 1) drop(m); });
+  const g = new THREE.Mesh(G_SPH_LO, new THREE.MeshBasicMaterial({ color: 0xe8ffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  g.position.copy(to); world.add(g); anim(260, t => { g.scale.setScalar(4 + t * 5); g.material.opacity = 1 - t; if (t >= 1) drop(g); });
+}
+// 部隊の攻撃の見た目（種類ごと）
+function fireFx(u, T, to, small) {
+  const from = V(u.x, u.y, u.h + (T.fly ? 0 : u.type === 'laser' ? 6 : 14));
+  if (u.type === 'laser') return laserFx(from, to);
+  if (u.type === 'drone') return shot(from, to, 0xffffff, -20, 900).then(() => boom(to, small ? 12 : 16));
+  shot(from, to, u.type === 'missile' ? 0xffffff : 0xffe066, u.type === 'missile' ? 90 : 0, u.type === 'missile' ? 800 : 350).then(() => boom(to, small ? 9 + (MULTI.splash[u.type] || 0) * .2 : 14));
+}
+function makeModern(type, g, add, B, C) {
+  if (type === 'drone') {
+    // 中高度の無人攻撃機：細長い胴・まっすぐ長い主翼・V字尾翼・後ろ向きのプロペラ（全長約11m・翼幅約20m）
+    const gray = mat(0x9aa3ab, { roughness: .6 }), dark = mat(0x2c3034), glass = mat(0x1b2a38, { metalness: .5, roughness: .3 });
+    add(C(.55, .45, 10, 12).rotateX(Math.PI / 2), gray, 0, 0, 0);
+    add(new THREE.SphereGeometry(1, 12, 8).scale(.7, .75, 1.6), gray, 0, .25, 4.6);    // ふくらんだ機首（センサー収納）
+    add(new THREE.SphereGeometry(.55, 10, 8), glass, 0, -.55, 3.8);                     // 機首下の光学センサー
+    add(B(20, .18, 1.3), gray, 0, .15, .4);                                             // 主翼
+    for (const s of [-1, 1]) { add(B(.12, 2.4, 1), gray, .9 * s, .9, -4.4, 0, 0, -.7 * s); add(C(.12, .12, 1.4, 6).rotateX(Math.PI / 2), dark, 3.2 * s, -.35, .8); }   // V字尾翼・翼下の小型ミサイル
+    const prop = add(B(.25, 3.2, .1), dark, 0, 0, -5.2); g.userData.prop = prop;
+  } else {
+    // 高出力レーザー車：装輪の車体＋回転する光学ターレット（全長約9m）
+    const body = mat(0x5a6247), dark = mat(0x23262a), glass = mat(0x2c3e50, { metalness: .5, roughness: .3 }), lens = new THREE.MeshBasicMaterial({ color: 0x8ff4ff });
+    add(B(2.5, .55, 8.6), dark, 0, 1.05, 0);
+    add(B(2.5, 1.9, 2.2), body, 0, 2.05, 3.1);
+    add(B(2.3, .8, .08), glass, 0, 2.45, 4.22);
+    add(B(2.4, 1.2, 5), body, 0, 1.9, -1.3);                                            // 電源・冷却部
+    for (const z of [2.9, -.6, -2.6]) for (const s of [-1, 1]) add(C(.58, .58, .45, 14).rotateZ(Math.PI / 2), dark, 1.2 * s, .58, z);
+    for (let i = 0; i < 4; i++) add(B(2.42, .08, .3), dark, 0, 2.3, -3 + i * .9);            // 放熱フィン
+    const tur = new THREE.Group(); tur.position.set(0, 2.9, -1.2); g.add(tur);
+    const t1 = new THREE.Mesh(C(.9, 1, .7, 14), body); tur.add(t1);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(.9, 14, 10), mat(0x7d8569, { metalness: .3 })); head.position.y = .9; tur.add(head);
+    const ln = new THREE.Mesh(new THREE.CircleGeometry(.5, 14), lens); ln.position.set(0, .95, .86); tur.add(ln);
+    g.userData.turret = tur;
+  }
+  return g;
+}
+
 /* ===== 多正面作戦（複数の怪獣・小型の群れ・合体進化・縄張り争い・レーダー予告の波状攻撃） =====
    判定は foeStep（step から呼ぶ）。見た目は syncFoes（syncVisuals から呼ぶ） */
 let MODE = (() => { const q = QS.get('mode'); if (q === 'multi' || q === 'solo') return q; try { return localStorage.getItem('kaiju-mode') === 'multi' ? 'multi' : 'solo'; } catch { return 'solo'; } })();
@@ -1992,7 +2097,7 @@ const FT = {
   swarm: { name: 'ゾア', kind: '小型の群れ', hp: 40, speed: 6.5, atkR: 16, dmg: 3, cd: 1.5, col: '#b48cff' },
 };
 const MULTI = { bossMul: .85, mergeR: 95, mergeWarn: 380, mergeAfter: 60, brawlR: 270, brawlDur: 18, brawlCd: 35, brawlBoss: 55, brawlMother: 150, goalHp: 100, swarmGoal: 5, warnLead: 30,
-  splash: { tank: 22, missile: 48, jet: 30 }, bombSplash: 130 };
+  splash: { tank: 22, missile: 48, jet: 30, drone: 24 }, bombSplash: 130 };
 const WAVES = [{ at: 55, kind: 'raider', da: 2.1 }, { at: 100, kind: 'mother', da: -1.2 }, { at: 200, kind: 'swarm', n: 14, da: Math.PI }];
 const isMulti = () => game && game.mode === 'multi';
 const bigFoes = () => game.foes.filter(f => f.kind !== 'swarm' && !f.dead);
@@ -2072,14 +2177,15 @@ function unitFoe(u) {
 // 大型以外への命中（範囲攻撃は群れをまとめて吹き飛ばす）
 function hitFoe(u, f, T, order) {
   const back = behind(u, f);
-  const dmg = Math.round(T.dmg * (back ? K.backMul : 1) * (f.stunT > 0 ? 1.5 : 1) * K.dmgMul * (.9 + rnd() * .2) / (order === 'attack' ? 1 : 1));
+  const dmg = Math.round(T.dmg * (back ? K.backMul : 1) * (f.stunT > 0 ? 1.5 : 1) * K.dmgMul * wpnMul(u) * (u.type === 'laser' && f.kind === 'swarm' ? 5 : 1) * (.9 + rnd() * .2));
   const sr = MULTI.splash[u.type];
   if (f.kind === 'swarm' || sr) for (const s of swarmAlive()) if (s !== f && Math.hypot(s.x - f.x, s.y - f.y) < sr) foeHurt(s, Math.round(dmg * .8), u);
   foeHurt(f, dmg, u);
   u.face = [f.x - u.x, f.y - u.y];
-  if (!game.headless) {
-    const from = V(u.x, u.y, u.h + (T.fly ? 0 : 14)), to = V(f.x, f.y, f.kind === 'swarm' ? 4 : 30);
-    shot(from, to, u.type === 'missile' ? 0xffffff : 0xffe066, u.type === 'missile' ? 90 : 0, u.type === 'missile' ? 800 : 350).then(() => boom(to, f.kind === 'swarm' ? 9 + sr * .2 : 14));
+  if (!game.headless) fireFx(u, T, V(f.x, f.y, f.kind === 'swarm' ? 4 : 30), f.kind === 'swarm');
+  // レーザーは照射先を素早く切り替えて、近くの群れを続けて焼く
+  if (u.type === 'laser' && f.kind === 'swarm') {
+    let n = 0; for (const s of swarmAlive()) { if (n >= 2) break; if (Math.hypot(s.x - f.x, s.y - f.y) < 70) { foeHurt(s, dmg, u); n++; if (!game.headless) laserFx(V(u.x, u.y, u.h + 6), V(s.x, s.y, 4)); } }
   }
 }
 
@@ -2145,7 +2251,7 @@ function foeStep(dt) {
       let tgt = null, mode = 'hunt';
       if (f.aggroU && !f.aggroU.dead && game.t < f.aggroUntil && !TYPES[f.aggroU.type].fly) tgt = f.aggroU;
       else if (!k.dead && game.t - f.spawnT > MULTI.mergeAfter) mode = 'merge';
-      else if (ground.length) { const ms = ground.filter(u => u.type === 'missile'); tgt = (ms.length ? ms : ground).sort((a, b) => dist(a, f) - dist(b, f))[0]; }
+      else if (ground.length) { const ms = ground.filter(u => u.type === 'missile' || u.type === 'laser'); tgt = (ms.length ? ms : ground).sort((a, b) => dist(a, f) - dist(b, f))[0]; }
       else if (!k.dead) mode = 'merge';
       f.mode = tgt ? 'hunt' : mode;
       if (f.mode === 'merge') {
@@ -2389,7 +2495,8 @@ function syncVisuals(now) {
   for (const u of game.units) {
     if (u.dead) continue;
     const T = TYPES[u.type];
-    u.obj.position.set(u.x, T.fly ? 140 + Math.sin(now / 500 + u.orbit) * 3 : 0, -u.y);
+    u.obj.position.set(u.x, T.fly ? T.alt + Math.sin(now / 500 + u.orbit) * 3 : 0, -u.y);
+    if (u.obj.userData.prop) u.obj.userData.prop.rotation.z = now / 25;
     const f = u.face && !T.fly ? u.face : [u.vx || 0, u.vy || 1];
     u.obj.rotation.y = yawOf(f[0], f[1]);
     if (T.fly) u.obj.rotation.z = -Math.sin(now / 700 + u.orbit) * .2;
@@ -2429,8 +2536,8 @@ function drawBg() {
   }
   bldDirty = false;
 }
-const ICON = { tank: '■', missile: '▲', jet: '✈' };
-const isSel = u => selUnit ? u === selUnit : (selGroup === 'all' || selGroup === u.type);
+const ICON = { tank: '■', missile: '▲', jet: '✈', drone: '✦', laser: '◆' };
+const isSel = u => selUnit ? u === selUnit : (selGroup === 'all' || selGroup === grpOf(u));
 function drawTac() {
   if (!W) return;
   if (bldDirty) drawBg();
@@ -2493,6 +2600,7 @@ function drawTac() {
   else if (run && game.t < 8) st.push(['条件：' + game.cond.name, '#c9b8ff']);
   if (run && isMulti() && game.brawl) st.push(['縄張り争い中', '#ffd60a']);
   if (run && isMulti() && game.foes.some(f => f.kind === 'raider' && !f.dead && f.mode === 'merge')) st.push(['合流の危機', '#ff6b60']);
+  if (run && game.loiter.length) st.push(['ドローン突入中', '#ffb347']);
   if (run && game.bombs.length) st.push([(nar ? '爆撃' : '爆撃 着弾まで') + Math.max(0, game.bombs[0].at - game.t).toFixed(1) + '秒', '#ffffff']);
   if (run && k.state === 'stagger') st.push(['硬直！ 攻め時', '#34c759']);
   if (run && k.state === 'charge' && k.beam) st.push([{ normal: nar ? '熱線' : '熱線の予兆', quick: nar ? '振り向き' : '振り向き熱線', sweep: '薙ぎ払い', final: `大熱線 ${Math.round(k.finalAcc)}/${K.finalBreak}` }[k.beam.kind] + (nar ? ' ' : ' 残り') + Math.max(0, k.chargeT).toFixed(1) + '秒', '#' + BEAM_COL[k.beam.kind].toString(16).padStart(6, '0')]);
@@ -2600,6 +2708,8 @@ function supportCall(kind, x, y) {
       sm.obj.position.copy(V(x, y, 55)); world.add(sm.obj); smoke(V(x, y, 10), 8);
     }
     logMsg(`煙幕を展開（${K.smokeDur}秒、熱線をさえぎる）`); if (!game.headless) hint(`煙幕を展開しました（${K.smokeDur}秒）`);
+  } else if (kind === 'loiter') {
+    loiterCall();
   } else if (!game.units.some(u => u.dead && !u.temp)) {
     // 損失がなければ、臨時の増援戦車が K.reinfDur 秒だけ加わる
     const T = TYPES.tank, gd = Math.hypot(k.x, k.y) || 1;
@@ -3071,7 +3181,8 @@ function intelHTML() {
       <b style="color:${FT.raider.col}">ヴェルザ</b>（高速・遊撃型）…ミサイル車を優先して狩る。約${MULTI.mergeAfter}秒たつとザグルムへ向かい、<b>合流すると第2形態に進化</b>。撃てば撃った部隊へ向きを変える（陽動できる）。<br>
       <b style="color:${FT.mother.col}">ネスト</b>（繁殖型）…外周に居座り、<b>小型の群れ</b>を産み続ける。ザグルムと近づくと<b>縄張り争い</b>で削り合う。<br>
       <b style="color:${FT.swarm.col}">群れ（ゾア）</b>…弱いが数が多い。防衛目標に届くと<b>目標耐久</b>が減る（0で失敗）。ミサイルと爆撃の範囲攻撃でまとめて吹き飛ぶ。<br>
-      部隊は戦車4・ミサイル3・戦闘機2に増強。<b>狙う相手</b>ボタンで部隊ごとに標的を指定できます。</div>` : ''}`;
+      戦車とミサイル車を1両ずつ増強。<b>狙う相手</b>ボタンで部隊ごとに標的を指定できます。</div>` : ''}
+    <div style="margin-top:6px"><b>新装備</b>：<b>無人攻撃機×2</b>（航空隊と一緒に動く。射程が長く、遠くの低空から撃つ）、<b>レーザー車×1</b>（ミサイル隊と一緒に動く。速い連射で${isMulti() ? '群れを次々に焼く' : '削り続ける'}。ビルの陰からは撃てない${game.cond.id === 'storm' ? '。<b>今回は雨で光が散り、威力が約半分</b>' : ''}）。支援要請に<b>ドローン群</b>（徘徊型ドローンが次々に突入）。</div>`;
 }
 function enterDeploy() {
   game.deploy = true; setSpeedUI(0);
@@ -3130,8 +3241,8 @@ $('#dep').addEventListener('click', e => { const b = e.target.closest('[data-p]'
 if (MOCK || QS.has('debug')) {
   window.__kaiju = { RAIN, setMode: m => { MODE = m; },
     K, KB, CONDS, cond: null, TYPES, get game() { return game; }, start,
-    order: (o, type = 'all') => order(o, game.units.filter(u => !u.dead && (type === 'all' || u.type === type)), GLABEL[type] || type),
-    move: (x, y, type = 'all') => issueMove(x, y, game.units.filter(u => !u.dead && (type === 'all' || u.type === type)), GLABEL[type] || type),
+    order: (o, type = 'all') => order(o, game.units.filter(u => !u.dead && (type === 'all' || grpOf(u) === type)), GLABEL[type] || type),
+    move: (x, y, type = 'all') => issueMove(x, y, game.units.filter(u => !u.dead && (type === 'all' || grpOf(u) === type)), GLABEL[type] || type),
     setSpeed: s => setSpeedUI(s), xy2ll: (x, y) => xyToLngLat(x, y), evac: (x, y) => evacAt(x, y), tip: w => nextTip(w), shake, sfx, SND, map, op: (t, p, tone) => op(t, p, tone), fxs: { carve, dust, collapseNear, fireball, smoke, flash, V }, dodge: () => dodgeInBeam(), banner: () => bannerAction(), support: (kd, x, y) => supportCall(kd, x, y), reseed: n => { seed = n; }, lite: on => { if (on !== undefined) { LITE = !!on; liteLock = true; } return LITE; },
     sim(policy, maxSec = 600) {
       simBuilding = true; newGame(); simBuilding = false; game.headless = true;
