@@ -484,44 +484,143 @@ const gameLayer = {
 
 /* ===== モデル ===== */
 const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .75, metalness: .1, flatShading: true, ...o });
+// 岩のような肌：頂点を法線方向に凸凹させる
+function rocky(geo, amp, f = 1) {
+  const p = geo.attributes.position, n = geo.attributes.normal;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const v = Math.sin(x * 1.7 * f + y * 2.3 * f) * Math.sin(y * 1.9 * f - z * 2.7 * f) * Math.sin(z * 2.1 * f + x * 1.3 * f) + .35 * Math.sin(x * 5.1 * f + z * 4.3 * f);
+    p.setXYZ(i, x + n.getX(i) * v * amp, y + n.getY(i) * v * amp, z + n.getZ(i) * v * amp);
+  }
+  geo.computeVertexNormals(); return geo;
+}
+// オリジナル怪獣「ザグルム」：前かがみの巨体、長い腕と爪、後ろに反った角、背中と尾に2列の光る結晶、尾の先は岩の塊
 function makeKaiju() {
-  const g = new THREE.Group(), skin = mat(0x3d4a3a), belly = mat(0x8a7a5a), glow = mat(0x66e0ff, { emissive: 0x2299cc, emissiveIntensity: .6 });
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(11, 26, 4, 10), skin); body.position.y = 34; body.rotation.x = .25; g.add(body);
-  const bel = new THREE.Mesh(new THREE.CapsuleGeometry(8, 18, 4, 8), belly); bel.position.set(0, 32, 5); bel.rotation.x = .25; g.add(bel);
-  for (const s of [-1, 1]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(6, 7.5, 22, 8), skin); leg.position.set(7 * s, 11, -2); g.add(leg);
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(10, 4, 14), skin); foot.position.set(7 * s, 2, 2); g.add(foot);
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3, 16, 6), skin); arm.position.set(11 * s, 38, 8); arm.rotation.x = -1; g.add(arm);
-  }
-  const head = new THREE.Group(); head.position.set(0, 58, 9); g.add(head);
-  head.add(new THREE.Mesh(new THREE.BoxGeometry(12, 10, 16), skin));
-  const jaw = new THREE.Mesh(new THREE.BoxGeometry(10, 3, 12), belly); jaw.position.set(0, -5, 3); head.add(jaw);
-  for (const s of [-1, 1]) { const eye = new THREE.Mesh(new THREE.SphereGeometry(1.4, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd400 })); eye.position.set(3.6 * s, 2, 7.6); head.add(eye); }
+  const g = new THREE.Group();
+  const skin = mat(0x2c372f, { roughness: .95 }), skin2 = mat(0x222a25, { roughness: .95 }), belly = mat(0x6f5f47, { roughness: .9 });
+  const horn = mat(0xcfc4ad, { roughness: .6 }), claw = mat(0xe6dcc6, { roughness: .5 }), tooth = mat(0xf2ead8);
+  const glow = mat(0x66e0ff, { emissive: 0x2299cc, emissiveIntensity: .6, roughness: .3, metalness: .2 });
+  const eyeM = new THREE.MeshBasicMaterial({ color: 0xffd23a }), mouthM = new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0 });
+  const M = (geo, m, par, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); par.add(o); return o; };
+  const G = (par, x = 0, y = 0, z = 0) => { const o = new THREE.Group(); o.position.set(x, y, z); par.add(o); return o; };
+  const blob = (rx, ry, rz, amp = .9, seg = 14) => rocky(new THREE.SphereGeometry(1, seg, Math.round(seg * .75)).scale(rx, ry, rz), amp, .35);
+  const cap = (r, len, amp = .6) => rocky(new THREE.CapsuleGeometry(r, len, 4, 10), amp, .5);
+  const crystal = (h, r) => new THREE.ConeGeometry(r, h, 5, 1).translate(0, h / 2, 0);
   const spikes = [];
-  for (let k = 0; k < 7; k++) {
-    const sp = new THREE.Mesh(new THREE.ConeGeometry(3.2 - k * .2, 10 - k * .6, 4), glow);
-    sp.position.set(0, 54 - k * 6, -6 - k * 2.5); sp.rotation.x = -.5; g.add(sp); spikes.push(sp);
+
+  // 胴体（腰から上をまとめたグループ。syncVisuals が上下に揺らす）
+  const body = G(g, 0, 34, 0);
+  M(blob(12.5, 13, 15), skin, body, 0, 4, -2, .35);                 // 胴
+  M(blob(13.5, 12, 11, 1.1), skin, body, 0, 13, 6, .2);             // 胸・肩の盛り上がり
+  M(blob(8.5, 10, 6, .5), belly, body, 0, 6, 8.5, .3);              // 腹
+  // 首と頭
+  const neck = G(body, 0, 17, 11); neck.rotation.x = .25;
+  M(cap(5.6, 8), skin, neck, 0, 3, 3, 1.1);
+  const head = G(neck, 0, 7, 9);
+  M(blob(6.4, 5.6, 9, .55), skin, head, 0, 0, 1);                   // 頭骨
+  M(blob(4.6, 3.6, 5.5, .35), skin, head, 0, -.6, 7.5);             // 鼻先
+  M(blob(6.8, 1.6, 3.2, .3), skin2, head, 0, 3.2, 2.6, -.2);        // 眉の張り出し
+  for (const s of [-1, 1]) {
+    M(new THREE.SphereGeometry(1.15, 10, 8), eyeM, head, 3.4 * s, 1.6, 4.6);
+    // 後ろに反った角（湾曲）
+    const hg = G(head, 4.2 * s, 3.6, 0);
+    let px = 0, py = 0, pz = 0;
+    for (let i = 0; i < 6; i++) { const r = 1.5 - i * .2; M(new THREE.CylinderGeometry(r * .8, r, 3.2, 7), horn, hg, px, py, pz, -.9 - i * .28, 0, -.35 * s); py += 2.4 - i * .5; pz -= 1.6 + i * .25; px += .5 * s; }
+    for (let i = 0; i < 5; i++) M(new THREE.ConeGeometry(.45, 2, 5), tooth, head, (1 + i * .7) * s * .9, -2.2, 9.5 - i * 1.4, Math.PI);   // 上の牙
   }
-  let prev = { y: 22, z: -10 };
-  for (let k = 0; k < 7; k++) {
-    const r = 7 - k * .85, seg = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), skin);
-    prev = { y: Math.max(r, prev.y - 3), z: prev.z - r * 1.5 }; seg.position.set(0, prev.y, prev.z); g.add(seg);
+  const mouth = M(new THREE.PlaneGeometry(6, 9).rotateX(-Math.PI / 2), mouthM, head, 0, -2.6, 5.5);   // 口の中の光
+  const jaw = G(head, 0, -2.4, -2.5);
+  M(blob(4.8, 1.8, 7.5, .3), skin2, jaw, 0, -1.2, 6.5);
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) M(new THREE.ConeGeometry(.4, 1.7, 5), tooth, jaw, (1 + i * .7) * s * .85, .2, 11 - i * 1.5);
+  // 腕（肩→上腕→前腕→爪）
+  const arms = [];
+  for (const s of [-1, 1]) {
+    const sh = G(body, 12.5 * s, 13, 6); sh.rotation.set(-.35, 0, .25 * s);
+    M(blob(4.6, 4.6, 4.6, .4, 10), skin, sh);
+    M(cap(3.4, 9), skin, sh, 0, -6.5, 0);
+    const el = G(sh, 0, -12, 0); el.rotation.x = -.7;
+    M(cap(2.8, 9), skin, el, 0, -6, 0);
+    const hd = G(el, 0, -12, 0);
+    M(blob(3, 2.4, 3, .25, 10), skin2, hd);
+    for (let i = 0; i < 3; i++) M(new THREE.ConeGeometry(.55, 4.2, 5), claw, hd, (i - 1) * 1.3, -2.6, 1.6, .9);
+    arms.push({ sh, el, s });
   }
-  g.userData = { body, spikes };
+  // 脚（股→もも→すね→足と爪）。後ろ向きの膝で踏ん張る
+  const legs = [];
+  for (const s of [-1, 1]) {
+    const hip = G(g, 8.5 * s, 28, -3);
+    M(blob(7.2, 8.5, 8.5, .7, 12), skin, hip, 0, -3, 1);
+    M(cap(5.6, 9), skin, hip, 0, -8, 3, -.45);
+    const kn = G(hip, 0, -15, 6.5); kn.rotation.x = .9;
+    M(cap(4.2, 8), skin, kn, 0, -5.5, 0);
+    const an = G(kn, 0, -11, 0); an.rotation.x = -.45;
+    M(blob(5, 3, 8, .4, 10), skin2, an, 0, -1.5, 3);
+    for (let i = 0; i < 3; i++) M(new THREE.ConeGeometry(.9, 3.6, 5), claw, an, (i - 1) * 2.6, -2.4, 10.5, 1.45);
+    legs.push({ hip, kn, an, s });
+  }
+  // 背中の2列の結晶
+  for (let i = 0; i < 9; i++) for (const s of [-1, 1]) {
+    const t = i / 8, h = 9 + Math.sin(t * Math.PI) * 9, y = 20 - i * 3.2, z = 4 - i * 2.7;
+    const c = M(crystal(h, 1.6 + Math.sin(t * Math.PI) * 1.2), glow, body, 2.6 * s, y, z, -.55 - t * .4, 0, .28 * s);
+    spikes.push(c);
+  }
+  // 尾：10節の鎖。先端は結晶の付いた岩の塊
+  const tail = []; let par = G(g, 0, 26, -14);
+  for (let i = 0; i < 10; i++) {
+    const r = 7 - i * .55;
+    const seg = G(par, 0, 0, i ? -r * 1.6 : 0); seg.rotation.x = i ? (i < 4 ? .07 : .03) : -.55;   // 付け根で下へ垂れ、先へ行くほど地面と平行に
+    M(blob(r, r * .9, r * 1.3, .5, 10), skin, seg);
+    if (i % 2 === 0 && i < 9) for (const s of [-1, 1]) spikes.push(M(crystal(5 - i * .35, 1.1), glow, seg, 1.6 * s, r * .7, 0, -.7, 0, .3 * s));
+    tail.push(seg); par = seg;
+  }
+  M(rocky(new THREE.IcosahedronGeometry(4.2, 1), .8, .6), skin2, par, 0, 0, -5);
+  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; spikes.push(M(crystal(4.5, 1), glow, par, Math.cos(a) * 3, Math.sin(a) * 3, -6, Math.sin(a) * 1.2, 0, -Math.cos(a) * 1.2)); }
+
+  g.userData = { body, spikes, neck, head, jaw, mouth, mouthM, arms, legs, tail };
   g.scale.setScalar(2.3);
   return g;
+}
+// 怪獣の動き（見た目だけ）：歩くと脚と腕が交互に、尾が揺れる。溜めでは首を反らして口を開き、口の中が光る
+function animKaiju(k, now, st, ch, fire) {
+  const u = k.obj.userData; if (!u.legs) return;
+  const ph = (k.walk || 0) / 5.5, walking = game.state === 'run' && k.state === 'walk';
+  const amp = walking ? 1 : .15;
+  u.legs.forEach((L, i) => {
+    const p = ph + i * Math.PI, sw = Math.sin(p) * .42 * amp;
+    L.hip.rotation.x = sw;
+    L.kn.rotation.x = .9 + Math.max(0, Math.cos(p)) * .5 * amp;
+    L.an.rotation.x = -.45 - sw * .6;
+  });
+  u.arms.forEach((A, i) => {
+    const p = ph + (i ? 0 : Math.PI);
+    A.sh.rotation.x = -.35 + Math.sin(p) * .25 * amp + (ch ? -.5 : 0) + (st ? .5 : 0);
+    A.sh.rotation.z = (.25 + (ch ? .35 : 0)) * A.s;
+    A.el.rotation.x = -.7 - (ch ? .4 : 0);
+  });
+  u.body.rotation.z = Math.sin(ph) * .05 * amp;
+  u.tail.forEach((s, i) => { s.rotation.y = Math.sin(now / 900 - i * .55) * .07 + Math.sin(ph - i * .4) * .05 * amp; });
+  // 首と顎
+  const p = ch && k.beam ? 1 - clamp(k.chargeT / (k.beam.full || 1), 0, 1) : 0;
+  const neckX = st ? .7 : ch ? .25 - p * .55 : fire ? -.25 : .25 + Math.sin(now / 1700) * .05;
+  u.neck.rotation.x += (neckX - u.neck.rotation.x) * .12;
+  u.head.rotation.y = st ? Math.sin(now / 300) * .15 : Math.sin(now / 2300) * .18;
+  const jawX = fire ? .75 : ch ? .15 + p * .55 : st ? .35 : .08 + Math.max(0, Math.sin(now / 2900)) * .06;
+  u.jaw.rotation.x += (jawX - u.jaw.rotation.x) * .2;
+  const fin = ch && k.beam && k.beam.kind === 'final';
+  u.mouthM.opacity = fire ? 1 : ch ? .3 + p * .7 : 0;
+  u.mouthM.color.setHex(fin ? 0xffe066 : ch || fire ? (k.beam ? BEAM_COL[k.beam.kind] : 0x9ff3ff) : 0xff7a1a);
 }
 // 重殻個体：背中と肩に濃い色の装甲板
 function addArmor(g) {
   // 明るい鋼色の板＋橙の縁取り（既定のカメラ距離でも見える）。硬直中は赤く灼ける（syncVisuals）
   const m = mat(0xa9b4c0, { metalness: .55, roughness: .35, emissive: 0x000000 }), rim = mat(0xff9f1c, { emissive: 0xcc5a00, emissiveIntensity: .6 });
   for (let n = 0; n < 4; n++) {
-    const p = new THREE.Mesh(new THREE.BoxGeometry(22 - n * 2, 3, 9), m); p.position.set(0, 46 - n * 7, -9 - n * 2.6); p.rotation.x = -.45; g.add(p);
-    const e = new THREE.Mesh(new THREE.BoxGeometry(23 - n * 2, 1.2, 1.2), rim); e.position.set(0, 47.6 - n * 7, -5.2 - n * 2.6); e.rotation.x = -.45; g.add(e);
+    const p = new THREE.Mesh(new THREE.BoxGeometry(20 - n * 2, 3, 9), m); p.position.set(0, 50 - n * 6.5, -11 - n * 3.2); p.rotation.x = -.7; g.add(p);
+    const e = new THREE.Mesh(new THREE.BoxGeometry(21 - n * 2, 1.2, 1.2), rim); e.position.set(0, 51.8 - n * 6.5, -7.6 - n * 3.2); e.rotation.x = -.7; g.add(e);
   }
   for (const sx of [-1, 1]) {
-    const p = new THREE.Mesh(new THREE.BoxGeometry(7, 10, 11), m); p.position.set(11.5 * sx, 44, 2); g.add(p);
-    const e = new THREE.Mesh(new THREE.BoxGeometry(7.4, 1.2, 11.4), rim); e.position.set(11.5 * sx, 49.4, 2); g.add(e);
+    const p = new THREE.Mesh(new THREE.BoxGeometry(7, 9, 10), m); p.position.set(15.5 * sx, 50, 6); p.rotation.z = -.35 * sx; g.add(p);
+    const e = new THREE.Mesh(new THREE.BoxGeometry(7.4, 1.2, 10.4), rim); e.position.set(16.8 * sx, 54.4, 6); e.rotation.z = -.35 * sx; g.add(e);
   }
   g.userData.armorMat = m;
 }
@@ -1075,7 +1174,7 @@ function posAt(pl, s) {
 function buildCiv() {
   civSeed = (Math.floor(seed) ^ 0x5bd1e995) >>> 0 || 1;
   let L; try { L = collectLines(); } catch (e) { L = { roads: [], rails: [] }; }
-  CIV.nodes = buildGraph(L.roads); CIV.rails = L.rails.map(polyOf).filter(r => r.len > 250).sort((a, b) => b.len - a.len).slice(0, 3);
+  CIV.nodes = buildGraph(L.roads); for (const nd of CIV.nodes) nd.exit = Math.max(Math.abs(nd.x), Math.abs(nd.y)) > EXIT_R; CIV.next = null; CIV.cost = null; CIV.fieldT = -99; CIV.rails = L.rails.map(polyOf).filter(r => r.len > 250).sort((a, b) => b.len - a.len).slice(0, 3);
   CIV.cars = []; CIV.ppl = [];
   const N = CIV.nodes, edges = [];
   N.forEach((n, i) => { for (const j of n.adj) if (i < j && Math.abs(n.x) < HALF + 60 && Math.abs(n.y) < HALF + 60) edges.push([i, j]); });
@@ -1097,16 +1196,49 @@ function civPos(c) {
   const off = c.kind === 'ppl' ? c.off * c.side : (c.kind === 'bus' ? 2.6 : 2.2);
   return { x: A.x + (B.x - A.x) * t - hy * off, y: A.y + (B.y - A.y) * t + hx * off, hx, hy };   // 左側（進行方向の左）にずらす
 }
+/* 避難経路：道路網の上で「戦場の外（出口）までの安全な最短経路」を計算する。
+   道のコスト＝長さ ×（1＋危険度）。危険度は怪獣の近く・怪獣の予測進路（目標へ向かう帯）・熱線の予告範囲で大きくなる。
+   各交差点は「出口へ向かう次の交差点（next）」を持ち、逃げる人と車はそれをたどる。怪獣が動くので1.5秒ごとに計算し直す */
+const EXIT_R = HALF + 30;
+function dangerAt(x, y) {
+  const k = game.k, d = Math.hypot(x - k.x, y - k.y);
+  let D = 40 * Math.exp(-((d / 170) ** 2)) + 6 * Math.exp(-((d / 320) ** 2));
+  // 予測進路：怪獣→防衛目標の線から 110m 以内で、怪獣より前方
+  const gx = -k.x, gy = -k.y, gl = Math.hypot(gx, gy) || 1, t = ((x - k.x) * gx + (y - k.y) * gy) / gl;
+  if (t > 0 && t < gl + 80) { const off = Math.abs((x - k.x) * gy - (y - k.y) * gx) / gl; if (off < 110) D += 14 * (1 - off / 110); }
+  // 熱線の予告範囲
+  if (k.state === 'charge' && k.beam && inBeam({ x, y }, k.beam)) D += 60;
+  return D;
+}
+function civField() {
+  const N = CIV.nodes, n = N.length; if (!n) return;
+  const cost = new Float64Array(n).fill(Infinity), next = new Int32Array(n).fill(-1), heap = [];
+  const push = (i, c) => { heap.push([c, i]); let j = heap.length - 1; while (j) { const p = (j - 1) >> 1; if (heap[p][0] <= heap[j][0]) break; [heap[p], heap[j]] = [heap[j], heap[p]]; j = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let j = 0; for (;;) { const l = 2 * j + 1, r = l + 1; let m = j; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === j) break; [heap[m], heap[j]] = [heap[j], heap[m]]; j = m; } } return top; };
+  const dz = new Float64Array(n); for (let i = 0; i < n; i++) dz[i] = dangerAt(N[i].x, N[i].y);
+  for (let i = 0; i < n; i++) if (N[i].exit) { cost[i] = dz[i] * 30; push(i, cost[i]); }
+  while (heap.length) {
+    const [c, i] = pop(); if (c > cost[i]) continue;
+    for (const j of N[i].adj) {
+      const len = Math.hypot(N[j].x - N[i].x, N[j].y - N[i].y), nc = c + len * (1 + (dz[i] + dz[j]) / 2);
+      if (nc < cost[j]) { cost[j] = nc; next[j] = i; push(j, nc); }
+    }
+  }
+  CIV.cost = cost; CIV.next = next; CIV.fieldT = game.t; CIV.fieldState = game.k.state;
+}
 function civNext(c) {
-  const N = CIV.nodes, B = N[c.b], k = game.k;
+  const N = CIV.nodes, B = N[c.b];
+  // 出口（戦場の外）に着いた
+  if (c.mode !== 'idle' && B.exit) { c.gone = true; game.civ.saved += c.kind === 'ppl' ? 1 : 2; return; }
   let cand = B.adj.filter(j => j !== c.a); if (!cand.length) cand = [c.a];
   let pick;
-  if (c.mode === 'panic') pick = cand.reduce((best, j) => { const s = Math.hypot(N[j].x - k.x, N[j].y - k.y) + crnd() * 25; return !best || s > best.s ? { j, s } : best; }, null).j;
-  else if (c.mode === 'evac') pick = cand.reduce((best, j) => { const s = -Math.hypot(N[j].x - c.ex, N[j].y - c.ey) + crnd() * 15; return !best || s > best.s ? { j, s } : best; }, null).j;
-  else pick = cand[Math.floor(crnd() * cand.length)];
+  if (c.mode !== 'idle' && CIV.next) {
+    // 安全な経路をたどる。ほぼ同じくらい安全な道が複数あれば散らばる（渋滞を避ける）
+    const best = Math.min(...B.adj.map(j => CIV.cost[j]));
+    const ok = B.adj.filter(j => CIV.cost[j] <= best * 1.06 + 5);
+    pick = ok.length ? ok[Math.floor(crnd() * ok.length)] : (CIV.next[c.b] >= 0 ? CIV.next[c.b] : cand[0]);
+  } else pick = cand[Math.floor(crnd() * cand.length)];
   c.a = c.b; c.b = pick; c.s = 0; c.len = Math.hypot(N[pick].x - N[c.a].x, N[pick].y - N[c.a].y) || 1;
-  // 逃げ切った（戦場の外へ出た）
-  if (c.mode !== 'idle' && (Math.abs(B.x) > HALF + 110 || Math.abs(B.y) > HALF + 110)) { c.gone = true; game.civ.saved += c.kind === 'ppl' ? 1 : 2; }
 }
 function civHashAdd(x, y, c) { const key = Math.floor(x / 20) + ',' + Math.floor(y / 20); let a = CIV.hash.get(key); if (!a) CIV.hash.set(key, a = []); a.push(c); }
 function civNear(x, y, r, fn) {
@@ -1118,6 +1250,7 @@ function civStep(dt) {
   if (!game.civ || !game.civ.total) return;
   const k = game.k, fire = k.state === 'fire' && k.beam ? k.beam : null, stompR = K.stompR + 6;
   for (let z = game.evac.length - 1; z >= 0; z--) if (game.t >= game.evac[z].until) game.evac.splice(z, 1);
+  if (game.t - CIV.fieldT > 1.5 || CIV.fieldState !== k.state) civField();
   // 位置をまとめて計算し、近傍検索用に登録
   CIV.hash.clear();
   const all = [];
@@ -1130,7 +1263,9 @@ function civStep(dt) {
     if (dk < stompR || (fire && inBeam(c, fire))) { civKill(c); continue; }
     // 避難誘導の範囲に入ったら、怪獣と反対方向の出口へ
     if (c.mode !== 'evac') for (const z of game.evac) if (Math.hypot(c.x - z.x, c.y - z.y) < z.r) { c.mode = 'evac'; c.ex = z.ex; c.ey = z.ey; break; }
-    if (c.mode === 'idle' && dk < PANIC_R) c.mode = 'panic';
+    if (c.mode === 'idle' && (dk < PANIC_R || dangerAt(c.x, c.y) > 8)) c.mode = 'panic';   // 怪獣の近く・予測進路・熱線の予告範囲で逃げ出す
+    // 逃げる向きが危険側なら、その場で引き返す（Uターン）
+    if (c.mode !== 'idle' && CIV.cost && CIV.cost[c.b] > CIV.cost[c.a] + 3 && !(c.uT > game.t)) { const a = c.a; c.a = c.b; c.b = a; c.s = c.len - c.s; c.uT = game.t + 2; }
     const V3 = CIV_V[c.kind];
     let v = V3[c.mode === 'idle' ? 0 : c.mode === 'panic' ? 1 : 2];
     if (c.kind === 'ppl') {
@@ -1713,6 +1848,7 @@ function syncVisuals(now) {
   if (run) k.obj.rotation.x += ((st ? .6 : 0) - k.obj.rotation.x) * Math.min(1, vdt * 6);
   if (run && st) k.obj.position.y -= 10;
   k.obj.userData.body.position.y = 34 + Math.sin(now / (st ? 250 : 600)) * (st ? 1.5 : .6);
+  animKaiju(k, now, st, ch, run && k.state === 'fire');
   const fin = ch && k.beam && k.beam.kind === 'final';
   const sm = k.obj.userData.spikes[0].material;
   sm.emissiveIntensity = st ? 0 : ch ? 1.5 + Math.sin(now / (fin ? 45 : 90)) * 1.2 : .5;
