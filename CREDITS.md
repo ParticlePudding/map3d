@@ -22,8 +22,8 @@ MIT ライセンスが及ぶのはこのリポジトリの著作物だけです�
 ## 地図・地理空間データ
 | データ | 使用箇所 | 出典・ライセンス |
 |---|---|---|
-| 地図タイル・スタイル・建物 | 両方 | [OpenFreeMap](https://openfreemap.org/)（[OpenMapTiles](https://openmaptiles.org/)）。地図データ © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)（[ODbL](https://opendatacommons.org/licenses/odbl/)） |
-| 地理院タイル（標準地図・淡色地図・シームレス空中写真） | 3D地図ビューア | 出典：[国土地理院](https://maps.gsi.go.jp/development/ichiran.html)（[国土地理院コンテンツ利用規約](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html)） |
+| 地図タイル・スタイル・建物・道路・線路 | 両方（怪獣迎撃作戦では建物の形と高さ、車・列車が走る道路と線路に使用） | [OpenFreeMap](https://openfreemap.org/)（[OpenMapTiles](https://openmaptiles.org/)）。地図データ © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)（[ODbL](https://opendatacommons.org/licenses/odbl/)） |
+| 地理院タイル（標準地図・淡色地図・シームレス空中写真） | 3D地図ビューア（空中写真は怪獣迎撃作戦の地面にも使用） | 出典：[国土地理院](https://maps.gsi.go.jp/development/ichiran.html)（[国土地理院コンテンツ利用規約](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html)） |
 | 住所検索API・標高API | 3D地図ビューア | 出典：国土地理院 |
 | 標高タイル（地形） | 3D地図ビューア | [Mapzen / AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)（元データの出典は[各機関の一覧](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)） |
 | 3D都市モデル（建築物） | 3D地図ビューア | 出典：[国土交通省 Project PLATEAU](https://www.mlit.go.jp/plateau/)。著作権は各地方公共団体。[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ja) ほかのオープンライセンス。データカタログAPI経由の3D Tilesを表示 |
