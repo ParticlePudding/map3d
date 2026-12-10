@@ -1922,6 +1922,8 @@ $('#photoBtn').classList.toggle('on', PHOTO);
 $('#photoBtn').onclick = () => { setPhoto(!PHOTO); hint(PHOTO ? '地面を航空写真にしました' : '地面を地図にしました（軽くなります）'); };
 map.on('load', () => {
   for (const l of map.getStyle().layers) if (l.type === 'fill-extrusion' || l.id === 'building') map.setLayoutProperty(l.id, 'visibility', 'none');
+  // 道路番号の標識・道路名・施設アイコン・番地などは消し、地名（町名・駅周辺の地区名）だけ残す
+  for (const l of map.getStyle().layers) if (l.type === 'symbol' && l['source-layer'] !== 'place') map.setLayoutProperty(l.id, 'visibility', 'none');
   if (!MOCK) {
     const firstSym = map.getStyle().layers.find(l => l.type !== 'background')?.id;   // 背景のすぐ上に敷く
     map.addSource('photo', { type: 'raster', tiles: ['https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg'], tileSize: 256, maxzoom: 18,
