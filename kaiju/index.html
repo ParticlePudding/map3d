@@ -895,9 +895,9 @@ function buildRain() {
         vec3 p = uMin + mod(aOff * uSize + v * uTime - uMin, uSize);   // 世界に固定した粒を、箱の中に巻き戻す
         vec3 ax = normalize(v), side = normalize(cross(ax, normalize(uEye - p)));
         float len = uLen * (0.6 + 0.8 * aRnd);
-        vec3 wp = p - ax * position.y * len + side * position.x * max(uW, distance(uEye, p) * 0.0024) * (0.6 + 0.8 * aRnd);   // 遠くても1〜2ピクセル幅を保つ
+        vec3 wp = p - ax * position.y * len + side * position.x * distance(uEye, p) * 0.0015 * (0.6 + 0.8 * aRnd);   // 距離によらず1〜2ピクセル幅
         vT = position.y; vX = position.x;
-        vec3 q = (p - uMin) / uSize; vFade = smoothstep(0.0, 0.12, q.y) * smoothstep(1.0, 0.85, q.y) * smoothstep(0.0, 0.1, min(q.x, 1.0 - q.x)) * smoothstep(0.0, 0.1, min(q.z, 1.0 - q.z));
+        vec3 q = (p - uMin) / uSize; vFade = smoothstep(0.0, 0.12, q.y) * smoothstep(1.0, 0.85, q.y) * smoothstep(0.0, 0.1, min(q.x, 1.0 - q.x)) * smoothstep(0.0, 0.1, min(q.z, 1.0 - q.z)) * smoothstep(uW * 0.1, uW * 0.3, distance(uEye, p));   // カメラ直前の粒は消す（uW＝視距離）
         gl_Position = projectionMatrix * modelViewMatrix * vec4(wp, 1.0);
       }`,
     fragmentShader: `uniform float uA, uFlash; varying float vT; varying float vX; varying float vFade;
@@ -958,8 +958,8 @@ function rainTick(now) {
   const fall = D * .55;                                     // 見た目の落下速度（遠景でも雨脚が見える速さ）
   u.uVel.value.set(fall * .16, -fall, fall * .07);          // 風で少し斜めに
   u.uLen.value = fall * (1 / 16);                           // 速度×露光時間（約1/22秒）
-  u.uW.value = D * .0011;                                   // 1〜2ピクセルほどの太さ
-  u.uA.value = NARROW() ? .62 : .55;
+  u.uW.value = D;
+  u.uA.value = NARROW() ? .4 : .34;
   const s = RAIN.sUni; s.uTime.value = t; s.uC.value.copy(_tgt); s.uR.value = D * .55; s.uS.value = D * .0045;
   // 稲光
   if (now > RAIN.nextBolt && game && game.state === 'run') { RAIN.nextBolt = now + 9000 + Math.random() * 14000; lightning(tx, ty, D); }
