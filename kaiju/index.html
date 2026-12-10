@@ -57,6 +57,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 .mini b{display:block;font-size:15px;color:var(--ink)}
 .tag{position:absolute;transform:translate(-50%,-100%);pointer-events:none;width:34px}
 .tag .bar{height:4px;margin:0;background:rgba(0,0,0,.5)}.tag .bar i{background:var(--green)}
+.tag.foe{width:46px}.tag .fnm{font-size:10.5px;font-weight:800;text-align:center;white-space:nowrap;-webkit-text-stroke:2.5px rgba(0,0,0,.85);paint-order:stroke fill}.tag .bar.foe i{background:#c38bff}
+.foeln{flex-wrap:wrap;justify-content:flex-start!important;gap:1px 10px;margin-top:5px;font-size:11.5px}@media(max-width:900px){.foeln{font-size:10px!important;gap:0 7px}}.foeln>span,.foeln>b{white-space:nowrap}.foeln .dim{color:var(--sub)}
+.prio{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:8px}.prio[hidden]{display:none}.prio>span{font-size:11.5px;color:var(--sub);font-weight:700;margin-right:2px}.prio .tb{min-height:34px;padding:0 9px;font-size:12.5px}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 0}.modes button{min-height:56px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);font-weight:800;font-size:15px;line-height:1.25}.modes button small{display:block;font-size:11px;font-weight:600;color:var(--sub)}.modes button.on{background:#ff3b30;border-color:#ff3b30;color:#fff}.modes button.on small{color:#ffe1de}
 .tag.goal{width:auto;font-size:12px;font-weight:700;padding:1px 6px;border-radius:6px;background:var(--gold);color:#1a1200;white-space:nowrap}
 .warn{position:absolute;left:50%;top:100px;transform:translateX(-50%);z-index:3;background:var(--red);color:#fff;font-weight:700;padding:6px 14px;border-radius:20px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
 .warn.on{opacity:1}
@@ -214,6 +218,7 @@ button{font:inherit;color:inherit;cursor:pointer}
         <div class="bar"><i id="kHp"></i></div>
         <div class="nm sm"><span>振り向きゲージ<span class="lx">（背後から撃つとたまる。満タンで反撃）</span></span><span><span class="kst" id="kState"></span> <span id="kTurnTxt"></span></span></div>
         <div class="bar thin"><i id="kTurn" style="width:0"></i></div>
+        <div class="nm sm foeln" id="foeLine" style="display:none"></div>
       </div>
       <div class="card mini">都市被害<b id="dmg">0%</b><span id="evr" style="display:block;font-size:11px;color:#7dffb0"></span></div>
     </div>
@@ -301,6 +306,7 @@ button{font:inherit;color:inherit;cursor:pointer}
         <button class="tb" data-o="retreat">退避</button>
         <button class="tb mob" id="ordMore">その他</button>
       </div>
+      <div class="prio" id="prio" hidden><span>狙う相手</span><button class="tb on" data-t="auto">自動</button><button class="tb" data-t="boss">ザグルム</button><button class="tb" data-t="raider">ヴェルザ</button><button class="tb" data-t="mother">ネスト</button><button class="tb" data-t="swarm">群れ</button></div>
     </div>
     <div class="sec unitsec"><div class="units" id="units"></div></div>
     <div class="sec dmgsec"><p class="lbl">被害状況</p><div class="dmgs" id="dmgs"></div></div>
@@ -313,6 +319,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div class="box">
     <h1>怪獣迎撃作戦</h1>
     <p class="sub">実在の街に巨大怪獣が上陸。部隊に作戦を指示し、防衛目標を守り抜け。</p>
+    <div class="modes" id="modes"><button data-m="solo">単独迎撃<small>ザグルム1体と戦う</small></button><button data-m="multi">多正面作戦<small>3種の怪獣＋群れが時間差で来る</small></button></div>
     <div class="stages" id="stages"></div>
     <div class="place"><input id="placeQ" type="search" placeholder="好きな場所で戦う（住所・駅名・ランドマーク）" autocomplete="off"><button id="placeGo">検索</button></div>
     <div class="placeRes" id="placeRes"></div>
@@ -770,8 +777,15 @@ function setFollow(on, why) {
   follow = on; $('#follow').classList.toggle('on', on);
   if (!on && why && game && game.state === 'run') hint('カメラを手動にしました。「追尾」で自動カメラに戻ります');
 }
+function camFocus() {
+  const k = game.k; if (!k.dead || !isMulti()) return k;
+  const f = bigFoes().sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))[0];
+  if (f) return f;
+  const sw = swarmAlive(); if (!sw.length) return k;
+  let x = 0, y = 0; for (const s of sw) { x += s.x; y += s.y; } return { x: x / sw.length, y: y / sw.length, state: 'walk' };
+}
 function camTarget(now) {
-  const k = game.k, gd = Math.hypot(k.x, k.y) || 1, fx_ = -k.x / gd, fy_ = -k.y / gd;
+  const k = camFocus(), gd = Math.hypot(k.x, k.y) || 1, fx_ = -k.x / gd, fy_ = -k.y / gd;
   const vh = $('#map').clientHeight || 400, z0 = 15.25 + clamp(Math.log2(vh / 340) * .55, 0, .6);
   const nar = ($('#map').clientWidth || 900) < 600, L = nar ? 40 : 0;   // スマホは怪獣をやや下に置く（上はHUD）
   let z = z0, pitch = 58, lead = gd > 80 ? 50 + L : 0, cx = k.x, cy = k.y, rate = 1.6;
@@ -1586,15 +1600,18 @@ function newGame(firstTime) {
   const pool = firstTime ? CONDS.filter(c => c.id === 'armor' || c.id === 'tenacious') : CONDS;
   const cond = CONDS.find(c => c.id === forced) || pool[Math.floor(rnd() * pool.length)];
   Object.assign(K, KB, cond.k());
+  if (MODE === 'multi') K.hp = Math.round(K.hp * MULTI.bossMul);
   const ang = rnd() * Math.PI * 2;
   const k = { x: Math.cos(ang) * HALF, y: Math.sin(ang) * HALF, hp: K.hp, fx: -Math.cos(ang), fy: -Math.sin(ang), state: 'walk', tailT: 0, biteT: 0, beamT: 10 + rnd() * 8, chargeT: 0, backAcc: 0, backBy: new Map(), turnT: 0, fireT: 0, beam: null, obj: makeKaiju() };
   world.add(k.obj);
   game = { t: 0, state: 'run', k, units: [], lost: 0, backHits: 0, dealt: 0, events: [], beams: 0, beamHit: 0, beamDodge: 0, beamBlock: 0, turns: 0, lastBack: -9, phase: 1, lastFire: -99, bk: { normal: 0, quick: 0, sweep: 0, final: 0 }, finalBlocked: 0, finalFired: 0,
-    sup: { ...SUPPLY }, supUsed: [], bombs: [], smokes: [], mikiri: 0, chargeTime: 0, warnAt: [], gapNext: K.gapMin, resumeSpeed: 0, cond };
+    sup: { ...SUPPLY }, supUsed: [], bombs: [], smokes: [], mikiri: 0, chargeTime: 0, warnAt: [], gapNext: K.gapMin, resumeSpeed: 0, cond, mode: 'solo', foes: [], waves: [], radar: [] };
+  if (MODE === 'multi') multiInit(ang);
   const plan = [['tank', '戦車1'], ['tank', '戦車2'], ['tank', '戦車3'], ['missile', 'ミサイル1'], ['missile', 'ミサイル2'], ['jet', '戦闘機1'], ['jet', '戦闘機2']];
+  if (MODE === 'multi') plan.splice(3, 0, ['tank', '戦車4']), plan.splice(6, 0, ['missile', 'ミサイル3']);
   plan.forEach(([type, name], n) => {
     const T = TYPES[type], a = ang + (n - 3) * .6, r = (type === 'missile' ? 60 : 140) + rnd() * 50;
-    const slot = { 戦車1: -1, 戦車2: 0, 戦車3: 1, ミサイル1: -.5, ミサイル2: .5 }[name] || 0;
+    const slot = { 戦車1: -1, 戦車2: 0, 戦車3: 1, 戦車4: 2, ミサイル1: -.5, ミサイル2: .5, ミサイル3: 1.5 }[name] || 0;
     const u = { type, name, slot, hp: T.hp, x: Math.cos(a) * r, y: Math.sin(a) * r, order: 'auto', target: null, cd: rnd() * T.cd, dead: false, orbit: rnd() * 6.28, obj: makeUnit(type), h: T.fly ? 140 : 0 };
     u.home = { x: u.x, y: u.y };
     world.add(u.obj); game.units.push(u);
@@ -1608,6 +1625,7 @@ function newGame(firstTime) {
   game.camBearing = (Math.atan2(k.x, k.y) * 180 / Math.PI) + 180; camEv = null; slowUntil = 0;
   if (!follow) map.easeTo({ center: xyToLngLat(k.x * .45, k.y * .45), zoom: 15.1, pitch: 55, bearing: game.camBearing, duration: 1500 });
   logMsg(`怪獣ザグルムが上陸！ 今回の条件：${cond.name}（${cond.desc}）`);
+  if (MODE === 'multi') logMsg('多正面作戦：時間差で別の怪獣と群れが現れる。レーダーの予告に注意');
   if (!game.headless) opReset();
   $('#kCond').textContent = cond.name;
   if (!simBuilding) rainOn(cond.id === 'storm'); $('.side').classList.remove('autop');
@@ -1652,22 +1670,24 @@ function coverSpot(u) {
   return { x: best.x + dx / d * (best.r + 16), y: best.y + dy / d * (best.r + 16) };
 }
 function unitAI(u, dt) {
-  const T = TYPES[u.type], k = game.k, d = dist(u, k);
+  const T = TYPES[u.type], B = game.k, k = isMulti() ? unitFoe(u) : B;
+  if (!k) { u.status = '待機'; return; }
+  const d = dist(u, k);
   let tx = u.x, ty = u.y, sp = T.speed;
   const ax = (u.x - k.x) / (d || 1), ay = (u.y - k.y) / (d || 1);
-  const bm = k.state === 'charge' ? k.beam : null;
+  const bm = !B.dead && B.state === 'charge' ? B.beam : null;
   if (u.order === 'attack' && game.t >= u.atkUntil) { u.order = u.atkPrev || 'auto'; u.atkA = null; if (!game.headless) renderUnits(); }
   const order = u.order === 'auto' && u.hp < T.hp * .3 ? 'retreat' : u.order;
   // 熱線の回避：退避命令中は即座に速く逃げる。それ以外は反応が遅れる（残り K.react 秒から通常速度）
   let cs = null;
   if (order === 'cover') { cs = coverSpot(u); u.covered = !!cs && Math.hypot(cs.x - u.x, cs.y - u.y) < 12; }
   // ビル陰へ向かう途中で間に合わないなら、退避と同じく即座に避ける
-  const coverLate = order === 'cover' && !u.covered && (!cs || Math.hypot(cs.x - u.x, cs.y - u.y) > T.speed * 1.3 * k.chargeT);
-  const dodge = bm && inBeam(u, bm) && (order === 'retreat' || coverLate || k.chargeT <= K.react) && !(order === 'cover' && u.covered);
+  const coverLate = order === 'cover' && !u.covered && (!cs || Math.hypot(cs.x - u.x, cs.y - u.y) > T.speed * 1.3 * B.chargeT);
+  const dodge = bm && inBeam(u, bm) && (order === 'retreat' || coverLate || B.chargeT <= K.react) && !(order === 'cover' && u.covered);
   if (dodge) {
     // 直線の熱線は横へ、薙ぎ払い（扇）は怪獣から遠ざかる向きへ逃げる
     const side = (u.x - bm.x) * -bm.dy + (u.y - bm.y) * bm.dx >= 0 ? 1 : -1;
-    if (bm.kind === 'sweep') { tx = u.x + ax * 120; ty = u.y + ay * 120; }
+    if (bm.kind === 'sweep') { const bd = Math.hypot(u.x - bm.x, u.y - bm.y) || 1; tx = u.x + (u.x - bm.x) / bd * 120; ty = u.y + (u.y - bm.y) / bd * 120; }
     else { tx = u.x - bm.dy * side * 120; ty = u.y + bm.dx * side * 120; } if (order === 'retreat' || order === 'cover') sp *= 1.3;
     u.status = '回避中';
   } else if (order === 'cover') {
@@ -1717,6 +1737,7 @@ function unitAI(u, dt) {
   u.cd -= dt;
   if (u.cd <= 0 && order !== 'retreat' && d <= T.range && !(T.los && blocked(u.x, u.y, k.x, k.y, BLOCK_H))) {
     u.cd = T.cd * (.9 + rnd() * .2) / (order === 'attack' ? K.atkRate : 1);
+    if (k !== B) { hitFoe(u, k, T, order); return; }
     const back = behind(u, k), dmg = Math.round(T.dmg * (back ? K.backMul : 1) * (order === 'attack' && (k.state === 'stagger' || (k.state === 'charge' && k.beam && k.beam.kind === 'final')) ? K.staggerMul : 1) * (k.state === 'stagger' ? K.stagAll * (k.stagBomb ? K.bombStagMul : 1) : 1) * K.dmgMul * (.9 + rnd() * .2));
     k.hp -= dmg; game.dealt += dmg; u.dealt = (u.dealt || 0) + dmg;
     if (k.state === 'charge' && k.beam && k.beam.kind === 'final') k.finalAcc += dmg;
@@ -1804,6 +1825,7 @@ function kaijuAI(dt) {
   }
   // 硬直：熱線の後、歩かず・尻尾も噛みつきもしない（突撃の与ダメージ増）
   if (k.state === 'stagger') { k.stagT -= dt; if (k.stagT <= 0) { k.state = 'walk'; if (!game.headless) hint('作戦マップ：部隊のアイコンをタップで選択。'); } return; }
+  if (k.brawl) return;   // 縄張り争い中は歩かず、熱線も溜めない
   const gapOk = game.t - game.lastFire >= game.gapNext;
   const gd = Math.hypot(k.x, k.y) || 1;
   // 大熱線：最後の抵抗の段階で、防衛目標へ向けて長い溜め
@@ -1954,15 +1976,376 @@ function step(dt) {
   for (const u of game.units) if (u.temp && !u.dead && game.t >= u.until) { u.dead = true; u.why = 'gone'; world.remove(u.obj); logMsg('増援戦車が任務を終えて帰還'); if (!game.headless) renderUnits(); }
   civStep(dt);
   for (const u of game.units) if (!u.dead) unitAI(u, dt);
-  kaijuAI(dt);
+  if (!game.k.dead) kaijuAI(dt);
   if (game.state !== 'run') return;
-  if (game.k.hp <= 0) return endGame(true);
+  if (isMulti()) { foeStep(dt); if (game.state !== 'run') return; multiCheck(); if (game.state !== 'run') return; }
+  else if (game.k.hp <= 0) return endGame(true);
   if (game.units.every(u => u.dead)) return endGame(false, '全部隊が撃破された');
+}
+
+/* ===== 多正面作戦（複数の怪獣・小型の群れ・合体進化・縄張り争い・レーダー予告の波状攻撃） =====
+   判定は foeStep（step から呼ぶ）。見た目は syncFoes（syncVisuals から呼ぶ） */
+let MODE = (() => { const q = QS.get('mode'); if (q === 'multi' || q === 'solo') return q; try { return localStorage.getItem('kaiju-mode') === 'multi' ? 'multi' : 'solo'; } catch { return 'solo'; } })();
+const FT = {
+  raider: { name: 'ヴェルザ', kind: '高速・遊撃型', hp: 3600, speed: 9, atkR: 60, dmg: 22, cd: 2.2, col: '#ff8a3d' },
+  mother: { name: 'ネスト', kind: '繁殖型', hp: 4800, speed: 3, ring: 320, every: 16, n: 7, cap: 50, col: '#c38bff' },
+  swarm: { name: 'ゾア', kind: '小型の群れ', hp: 40, speed: 6.5, atkR: 16, dmg: 3, cd: 1.5, col: '#b48cff' },
+};
+const MULTI = { bossMul: .85, mergeR: 95, mergeWarn: 380, mergeAfter: 60, brawlR: 270, brawlDur: 18, brawlCd: 35, brawlBoss: 55, brawlMother: 150, goalHp: 100, swarmGoal: 5, warnLead: 30,
+  splash: { tank: 22, missile: 48, jet: 30 }, bombSplash: 130 };
+const WAVES = [{ at: 55, kind: 'raider', da: 2.1 }, { at: 100, kind: 'mother', da: -1.2 }, { at: 200, kind: 'swarm', n: 14, da: Math.PI }];
+const isMulti = () => game && game.mode === 'multi';
+const bigFoes = () => game.foes.filter(f => f.kind !== 'swarm' && !f.dead);
+const swarmAlive = () => game.foes.filter(f => f.kind === 'swarm' && !f.dead);
+const foeBy = kind => game.foes.find(f => f.kind === kind && !f.dead);
+
+function multiInit(ang) {
+  game.mode = 'multi'; game.foes = []; game.goalHp = MULTI.goalHp; game.brawl = null; game.brawlNext = 0; game.brawls = 0;
+  game.merged = false; game.swarmKilled = 0; game.swarmReached = 0; game.radar = [];
+  game.waves = WAVES.map(w => ({ ...w, a: ang + w.da + (rnd() - .5) * .5, warned: false, done: false }));
+  if (!game.headless && !simBuilding) swarmMesh();
+}
+function foeSpawn(kind, a, extra = {}) {
+  const T = FT[kind], r = HALF + (kind === 'swarm' ? 20 : 0);
+  const f = { kind, name: T.name, x: Math.cos(a) * r, y: Math.sin(a) * r, hp: T.hp, max: T.hp, fx: -Math.cos(a), fy: -Math.sin(a), state: 'walk', backAcc: 0, backBy: new Map(), beam: null, cd: rnd() * (T.cd || 1), spawnT: game.t, dead: false, ...extra };
+  game.foes.push(f);
+  if (kind !== 'swarm' && !game.headless && !simBuilding) {
+    f.obj = kind === 'raider' ? makeRaider() : makeMother(); f.obj.rotation.order = 'YXZ'; world.add(f.obj);
+    const tg = addTag(`<div class="fnm" style="color:${T.col}">${T.name}</div><div class="bar foe"><i style="background:${T.col}"></i></div>`, () => f.dead || game.state !== 'run' ? null : { ll: xyToLngLat(f.x, f.y), up: kind === 'raider' ? 70 : 80 }, 'foe');
+    f.tagEl = tg.el;
+  }
+  return f;
+}
+function spawnSwarm(cx, cy, n, spread) {
+  for (let i = 0; i < n; i++) { const a = rnd() * Math.PI * 2, rr = rnd() * spread; const f = foeSpawn('swarm', 0); f.x = cx + Math.cos(a) * rr; f.y = cy + Math.sin(a) * rr; f.jit = rnd() * 6.28; }
+}
+function foeHurt(f, dmg, by) {
+  if (f.dead) return;
+  f.hp -= dmg; game.dealt += dmg; if (by) by.dealt = (by.dealt || 0) + dmg;
+  if (f.kind === 'raider' && by) { f.aggroU = by; f.aggroUntil = game.t + 6; }
+  if (f.hp <= 0) foeDie(f);
+}
+function foeDie(f) {
+  f.dead = true; f.dt = game.t;
+  if (f.kind === 'swarm') { game.swarmKilled++; if (!game.headless) puffAt(f.x, f.y); return; }
+  game.lastDown = f;
+  logMsg(`${f.name}を撃破！`);
+  if (f.kind === 'mother') op('ネスト撃破！ これで群れは増えません。残りを掃討して！', 2, 'good');
+  else op('ヴェルザ撃破！ 合流の危険が消えました！', 2, 'good');
+  if (!game.headless && f.obj) {
+    const o = f.obj; sfx('block'); boom(V(f.x, f.y, 30), 40, 0xffffff); shake(6, 400); smoke(V(f.x, f.y, 10), 5);
+    showBanner(`${f.name}撃破！`, bigFoes().length || !game.k.dead ? '残る怪獣に戦力を回せ' : '', 2200);
+    anim(1600, q => { o.rotation.z = Math.min(1, q * 1.4) * 1.3; o.position.y = -q * q * 18; });
+  }
+}
+function puffAt(x, y) { if (LITE && Math.random() < .5) return; boom(V(x, y, 4), 7, 0xb48cff); }
+// 爆撃の目標：ザグルムが生きていればザグルム、いなければ防衛目標に一番近い大型
+function bombTarget() {
+  const k = game.k; if (!k.dead) return k;
+  return bigFoes().sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))[0] || k;
+}
+function bombSplash(x, y) {
+  for (const f of swarmAlive()) if (Math.hypot(f.x - x, f.y - y) < MULTI.bombSplash) foeHurt(f, 999);
+}
+
+// 部隊が狙う相手（1秒ごとに選び直す）。u.prio は司令の指定（auto / boss / raider / mother / swarm）
+function unitFoe(u) {
+  if (u.foe && !u.foe.dead && game.t < u.foeT) return u.foe;
+  u.foeT = game.t + 1;
+  const k = game.k, T = TYPES[u.type], cands = [];
+  if (!k.dead) cands.push(k); for (const f of bigFoes()) cands.push(f);
+  const sw = swarmAlive();
+  const nearSw = () => { let b = null, bd = 1e9; for (const f of sw) { const d = dist(f, u); if (d < bd) { bd = d; b = f; } } return b; };
+  let pick = null;
+  if (u.prio === 'boss' && !k.dead) pick = k;
+  else if (u.prio === 'raider' || u.prio === 'mother') pick = foeBy(u.prio);
+  else if (u.prio === 'swarm') pick = nearSw();
+  if (!pick) {
+    const r = foeBy('raider');
+    if (r && dist(r, u) < 230) pick = r;   // 襲ってくる遊撃型には応戦する
+    else if (!T.fly && sw.filter(f => dist(f, u) < 200).length >= 3) pick = nearSw();
+    else { let bs = 1e9; for (const c of cands) { const s = dist(c, u) * (c.kind === 'mother' ? 1.1 : c.kind === 'raider' ? .9 : 1); if (s < bs) { bs = s; pick = c; } } }
+    if (!pick) pick = nearSw();
+  }
+  u.foe = pick; return pick;
+}
+// 大型以外への命中（範囲攻撃は群れをまとめて吹き飛ばす）
+function hitFoe(u, f, T, order) {
+  const back = behind(u, f);
+  const dmg = Math.round(T.dmg * (back ? K.backMul : 1) * (f.stunT > 0 ? 1.5 : 1) * K.dmgMul * (.9 + rnd() * .2) / (order === 'attack' ? 1 : 1));
+  const sr = MULTI.splash[u.type];
+  if (f.kind === 'swarm' || sr) for (const s of swarmAlive()) if (s !== f && Math.hypot(s.x - f.x, s.y - f.y) < sr) foeHurt(s, Math.round(dmg * .8), u);
+  foeHurt(f, dmg, u);
+  u.face = [f.x - u.x, f.y - u.y];
+  if (!game.headless) {
+    const from = V(u.x, u.y, u.h + (T.fly ? 0 : 14)), to = V(f.x, f.y, f.kind === 'swarm' ? 4 : 30);
+    shot(from, to, u.type === 'missile' ? 0xffffff : 0xffe066, u.type === 'missile' ? 90 : 0, u.type === 'missile' ? 800 : 350).then(() => boom(to, f.kind === 'swarm' ? 9 + sr * .2 : 14));
+  }
+}
+
+function evolveBoss(r) {
+  const k = game.k; game.merged = true; r.dead = true; r.merged = true;
+  K.hp = Math.round(K.hp * 1.25); k.hp = Math.min(K.hp, k.hp + 2500 + Math.max(0, r.hp));
+  K.speed *= 1.25; K.beamDmg *= 1.3; K.tailDmg *= 1.3; K.beamCd *= .8; K.beamCdRage *= .8; k.evolved = true;
+  logMsg('ヴェルザがザグルムと合流！ ザグルムが第2形態に進化した');
+  op('合流されました…ザグルムが進化！ 体力も熱線も強化されています！', 2, 'hi');
+  if (!game.headless) {
+    if (r.obj) world.remove(r.obj);
+    k.obj.scale.multiplyScalar(1.15); k.obj.userData.evo = true;
+    rays(V(k.x, k.y, 90), 0xff3b30, 16, 220); ring(V(k.x, k.y, 4), 300, 0xff3b30, 1100); flash(.5); shake(9, 700); sfx('roar');
+    showBanner('合体進化！', 'ザグルム第2形態：体力・速さ・熱線が強化', 3200);
+  }
+}
+
+function foeStep(dt) {
+  const k = game.k, alive = game.units.filter(u => !u.dead), ground = alive.filter(u => !TYPES[u.type].fly);
+  // レーダー予告と出現
+  for (const w of game.waves) {
+    const px = Math.cos(w.a) * HALF, py = Math.sin(w.a) * HALF;
+    if (!w.warned && game.t >= w.at - MULTI.warnLead) {
+      w.warned = true; const T = FT[w.kind], dir = dirOf(px, py);
+      game.radar.push({ x: px, y: py, at: w.at, kind: w.kind });
+      logMsg(`レーダーに熱源反応：${MULTI.warnLead}秒後、${dir}から${T.kind}「${T.name}」`);
+      op(`新たな熱源反応！ ${MULTI.warnLead}秒後に${dir}から${w.kind === 'swarm' ? '小型の群れ' : T.kind + 'の怪獣'}が来ます。${w.kind === 'raider' ? 'ミサイル隊が狙われます、護衛を！' : w.kind === 'mother' ? '群れを産む個体です、放置は危険！' : '範囲攻撃でまとめて叩いて！'}`, 2, 'hi');
+      if (!game.headless) { showBanner('熱源反応！', `${MULTI.warnLead}秒後、${dir}から${T.name}`, 2200); sfx('warn'); }
+    }
+    if (!w.done && game.t >= w.at) {
+      w.done = true; game.radar = game.radar.filter(r => r.at !== w.at);
+      if (w.kind === 'swarm') spawnSwarm(px, py, w.n, 50); else foeSpawn(w.kind, w.a);
+      logMsg(`${FT[w.kind].name}が出現（${dirOf(px, py)}）`);
+    }
+  }
+  // 縄張り争い：ザグルムとネストが近づくと殴り合う
+  const m = foeBy('mother');
+  if (game.brawl) {
+    const b = game.brawl;
+    if (k.dead || !m || game.t >= b.until) { game.brawl = null; k.brawl = false; if (m) m.brawl = false; game.brawlNext = game.t + MULTI.brawlCd; logMsg('縄張り争いが終わった'); }
+    else {
+      k.hp -= MULTI.brawlBoss * dt; foeHurt(m, MULTI.brawlMother * dt);
+      const d = dist(k, m) || 1; k.fx = (m.x - k.x) / d; k.fy = (m.y - k.y) / d; m.fx = -k.fx; m.fy = -k.fy;
+      if (!game.headless && (b.fxT = (b.fxT || 0) - dt) <= 0) { b.fxT = .7; const mx = (k.x + m.x) / 2, my = (k.y + m.y) / 2; boom(V(mx, my, 40 + rnd() * 30), 22, 0xff7a1a); shake(1.5, 150); }
+    }
+  } else if (!k.dead && m && k.state === 'walk' && game.t >= game.brawlNext && dist(k, m) < MULTI.brawlR) {
+    game.brawl = { until: game.t + MULTI.brawlDur }; k.brawl = true; m.brawl = true; game.brawls++;
+    logMsg('ザグルムとネストが縄張り争いを始めた！');
+    op('ザグルムとネストが争っています！ 削り合っている隙に、両方を叩くチャンスです！', 2, 'good');
+    if (!game.headless) { showBanner('縄張り争い！', '怪獣同士が削り合う隙を突け', 2400); sfx('roar'); }
+  }
+  // ザグルムの熱線は、射線上の他の怪獣も焼く
+  if (!k.dead && k.state === 'fire' && k.beam && !k.beam.foeHit) {
+    k.beam.foeHit = true;
+    for (const f of game.foes) if (!f.dead && inBeam(f, k.beam)) foeHurt(f, f.kind === 'swarm' ? 999 : K.beamDmg * 3);
+  }
+  for (const f of game.foes) {
+    if (f.dead) continue;
+    const T = FT[f.kind];
+    f.cd -= dt; if (f.stunT > 0) { f.stunT -= dt; continue; }
+    if (f.kind === 'raider') {
+      // 遊撃型：ミサイル車を優先して狩る。一定時間たつとザグルムへ合流に向かう（撃たれると撃った部隊へ向きを変える＝陽動）
+      let tgt = null, mode = 'hunt';
+      if (f.aggroU && !f.aggroU.dead && game.t < f.aggroUntil && !TYPES[f.aggroU.type].fly) tgt = f.aggroU;
+      else if (!k.dead && game.t - f.spawnT > MULTI.mergeAfter) mode = 'merge';
+      else if (ground.length) { const ms = ground.filter(u => u.type === 'missile'); tgt = (ms.length ? ms : ground).sort((a, b) => dist(a, f) - dist(b, f))[0]; }
+      else if (!k.dead) mode = 'merge';
+      f.mode = tgt ? 'hunt' : mode;
+      if (f.mode === 'merge') {
+        const d = dist(f, k);
+        if (d < MULTI.mergeR) { evolveBoss(f); continue; }
+        if (d < MULTI.mergeWarn) op('ヴェルザがザグルムに接近！ 合流されると進化します、撃って引き離して！', 2, 'hi', 'mergeWarn' + Math.floor(game.t / 20));
+        moveToward(f, k.x, k.y, T.speed, dt); f.fx = f.vx || f.fx; f.fy = f.vy || f.fy;
+      } else if (tgt) {
+        const d = dist(f, tgt);
+        if (d > T.atkR * .7) { moveToward(f, tgt.x, tgt.y, T.speed * (d < 200 ? 1.2 : 1), dt); f.fx = f.vx || f.fx; f.fy = f.vy || f.fy; }
+        if (d < T.atkR && f.cd <= 0) { f.cd = T.cd; f.swing = performance.now(); hurt(tgt, T.dmg, 'raider'); }
+      } else moveToward(f, 0, 0, T.speed * .5, dt);
+      for (const b of nearBlds(f.x, f.y, 18)) if (!b.dead && b.h < 25 && Math.hypot(b.x - f.x, b.y - f.y) < 14 + b.r * .4) kill(b);
+    } else if (f.kind === 'mother') {
+      // 繁殖型：防衛目標の外周で止まり、群れを産み続ける。ザグルムが近くにいると縄張りを主張して寄っていく
+      if (f.brawl) continue;
+      const r0 = Math.hypot(f.x, f.y) || 1;
+      if (!k.dead && dist(k, f) < 480 && game.t >= game.brawlNext) { moveToward(f, k.x, k.y, T.speed * .7, dt); const d = dist(k, f) || 1; f.fx = (k.x - f.x) / d; f.fy = (k.y - f.y) / d; }
+      else if (r0 > T.ring) { moveToward(f, 0, 0, T.speed, dt); f.fx = -f.x / r0; f.fy = -f.y / r0; }
+      f.spawnCd = (f.spawnCd ?? 6) - dt;
+      if (f.spawnCd <= 0) { f.spawnCd = T.every; if (swarmAlive().length < T.cap) { spawnSwarm(f.x - f.fx * 40, f.y - f.fy * 40, T.n, 30); if (!game.headless) { ring(V(f.x, f.y, 3), 70, 0xc38bff, 700); } logMsg(`ネストが群れを産み落とした（${T.n}体）`); } }
+      for (const b of nearBlds(f.x, f.y, 40)) if (!b.dead && Math.hypot(b.x - f.x, b.y - f.y) < 34 + b.r * .5) kill(b);
+    } else {
+      // 小型の群れ：防衛目標へまっすぐ進み、近くの地上部隊と住民を襲う。目標に届くと耐久を削る
+      let tgt = null; for (const u of ground) if (dist(u, f) < T.atkR) { tgt = u; break; }
+      if (tgt) { if (f.cd <= 0) { f.cd = T.cd; hurt(tgt, T.dmg, 'swarm'); } }
+      else {
+        const d = Math.hypot(f.x, f.y) || 1, j = Math.sin(game.t * 1.3 + f.jit) * .45;
+        const dx = -f.x / d, dy = -f.y / d; f.fx = dx - dy * j; f.fy = dy + dx * j;
+        f.x += f.fx * T.speed * dt; f.y += f.fy * T.speed * dt;
+        if (d < 40) { f.dead = true; game.swarmReached++; game.goalHp -= MULTI.swarmGoal; op(`群れが防衛目標に到達！ 目標耐久${Math.max(0, game.goalHp)}%`, 1, 'hi', 'goalHit' + Math.floor(game.t / 8)); if (game.goalHp <= 0) return endGame(false, '防衛目標が群れに破壊された'); }
+      }
+      if (!game.headless || CIV.ppl.length) civNear(f.x, f.y, 8, c => civKill(c));
+    }
+  }
+  // 片付いた群れを配列から外す（数が増えすぎないように）
+  if (game.foes.length > 120) game.foes = game.foes.filter(f => !f.dead || f.kind !== 'swarm');
+}
+// 勝ち負けの判定（step の最後）
+function multiCheck() {
+  const k = game.k;
+  if (k.hp <= 0 && !k.dead) {
+    k.dead = true; k.state = 'dead'; k.beam = null; game.lastDown = k; k.brawl = false;
+    logMsg('ザグルムを撃破！');
+    if (!game.headless) { $('#warn').classList.remove('on'); $('.side').classList.remove('charging'); const o = k.obj; boom(V(k.x, k.y, 90), 50, 0xffffff); shake(8, 600); sfx('win'); anim(2200, q => { o.rotation.z = Math.min(1, q * 1.4) * 1.3; o.position.y = -q * q * 25; }); }
+  }
+  const pending = game.waves.some(w => !w.done && w.kind !== 'swarm');
+  if (k.dead && !bigFoes().length && !pending) {
+    for (const f of swarmAlive()) { f.dead = true; if (!game.headless) puffAt(f.x, f.y); }
+    return endGame(true);
+  }
+  if (k.dead && (bigFoes().length || pending)) op('ザグルム撃破！ ですが、まだ怪獣が残っています。転進してください！', 2, 'good', 'bossDown');
+}
+
+/* ===== 見た目 ===== */
+function makeRaider() {
+  const g = new THREE.Group();
+  const skin = mat(0x3a2418, { roughness: .9 }), dark = mat(0x1e1410), blade = mat(0xe8d9c0, { roughness: .4 });
+  const glow = mat(0xff8a3d, { emissive: 0xff5a10, emissiveIntensity: .9, roughness: .3 });
+  const M = (geo, m, par, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); par.add(o); return o; };
+  const blob = (rx, ry, rz, amp = .5) => rocky(new THREE.SphereGeometry(1, 12, 9).scale(rx, ry, rz), amp, .4);
+  const body = new THREE.Group(); body.position.y = 15; g.add(body);
+  M(blob(5, 5, 12), skin, body, 0, 0, 0, -.15);                       // 低く伸びた胴
+  M(blob(4, 3.5, 6), skin, body, 0, 2.5, 9, -.25);                    // 胸
+  const head = new THREE.Group(); head.position.set(0, 4, 15); body.add(head);
+  M(blob(3, 2.6, 6, .3), skin, head, 0, 0, 2);                        // 細長い頭
+  M(blob(2.6, 1, 5, .2), dark, head, 0, -2, 3);                       // 顎
+  for (const s of [-1, 1]) M(new THREE.SphereGeometry(.7, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff5a1a }), head, 1.9 * s, 1, 4.5);
+  for (const s of [-1, 1]) M(new THREE.ConeGeometry(.8, 6, 5).rotateX(-Math.PI / 2 - .5), blade, head, 1.5 * s, 2.2, -1);   // 後ろへ伸びる角
+  // 背中の光る筋
+  for (let i = 0; i < 6; i++) M(new THREE.ConeGeometry(.9, 4 - i * .4, 4).translate(0, 2, 0), glow, body, 0, 4.2 - i * .2, 7 - i * 3.4, -.6);
+  // 鎌の腕
+  const arms = [];
+  for (const s of [-1, 1]) { const a = new THREE.Group(); a.position.set(4.2 * s, 1, 9); body.add(a); M(rocky(new THREE.CapsuleGeometry(1.2, 6, 3, 8), .3), skin, a, 0, -3, 2, .9); M(new THREE.ConeGeometry(1.1, 12, 4).translate(0, 6, 0), blade, a, 0, -5, 6, 1.9); arms.push(a); }
+  // 逆関節の脚
+  const legs = [];
+  for (const s of [-1, 1]) { const l = new THREE.Group(); l.position.set(4 * s, -1, -2); body.add(l); M(rocky(new THREE.CapsuleGeometry(2, 7, 3, 8), .4), skin, l, 0, -4, 1, -.6); M(rocky(new THREE.CapsuleGeometry(1.2, 7, 3, 8), .3), dark, l, 0, -10, 0, .5); M(blob(2, 1, 3, .2), dark, l, 0, -14, 1.5); legs.push(l); }
+  // 長い尾
+  let par = body; const tail = [];
+  for (let i = 0; i < 7; i++) { const s = new THREE.Group(); s.position.set(0, i ? 0 : 1, i ? -3.4 : -11); s.rotation.x = i ? .04 : -.1; par.add(s); M(blob(2.4 - i * .28, 2.2 - i * .26, 2.4, .2), skin, s); tail.push(s); par = s; }
+  M(new THREE.ConeGeometry(1.2, 6, 4).rotateX(-Math.PI / 2), blade, par, 0, 0, -4);
+  g.userData = { body, head, arms, legs, tail, glow };
+  g.scale.setScalar(2.1);
+  return g;
+}
+function makeMother() {
+  const g = new THREE.Group();
+  const skin = mat(0x2e2236, { roughness: .95 }), dark = mat(0x1a1420), shell = mat(0x4a3a52, { roughness: .8 });
+  const egg = mat(0xc38bff, { emissive: 0x8a3cff, emissiveIntensity: .8, roughness: .25, transparent: true, opacity: .9 });
+  const M = (geo, m, par, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); par.add(o); return o; };
+  const blob = (rx, ry, rz, amp = .8) => rocky(new THREE.SphereGeometry(1, 14, 10).scale(rx, ry, rz), amp, .35);
+  const body = new THREE.Group(); body.position.y = 12; g.add(body);
+  M(blob(13, 8, 16), skin, body, 0, 2, -3);                           // ふくらんだ腹
+  M(blob(11, 4, 13, .6), shell, body, 0, 8, -2);                       // 背の甲殻
+  const head = new THREE.Group(); head.position.set(0, 3, 13); body.add(head);
+  M(blob(5, 4, 5, .4), skin, head);
+  for (const s of [-1, 1]) M(new THREE.ConeGeometry(1, 9, 5).rotateX(Math.PI / 2 + .3), dark, head, 2.5 * s, -2, 5, 0, .4 * s);   // 大顎
+  for (const s of [-1, 1]) for (const e of [0, 1]) M(new THREE.SphereGeometry(.6, 8, 6), new THREE.MeshBasicMaterial({ color: 0xd8a8ff }), head, (1.6 + e * 1.4) * s, 2, 3.8 - e);
+  // 背中の卵嚢（光る）
+  const eggs = [];
+  for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2, r = 5 + (i % 3) * 2; eggs.push(M(new THREE.SphereGeometry(2.2 + (i % 2), 10, 8), egg, body, Math.cos(a) * r, 11 + (i % 3), -3 + Math.sin(a) * r * 1.2)); }
+  // 6本の脚
+  const legs = [];
+  for (let i = 0; i < 3; i++) for (const s of [-1, 1]) { const l = new THREE.Group(); l.position.set(10 * s, 0, 8 - i * 9); body.add(l); M(rocky(new THREE.CapsuleGeometry(1.6, 10, 3, 8), .3), dark, l, 5 * s, 2, 0, 0, 0, -1.1 * s); M(rocky(new THREE.CapsuleGeometry(1.2, 12, 3, 8), .3), dark, l, 11 * s, -6, 0, 0, 0, -.35 * s); legs.push(l); }
+  g.userData = { body, head, eggs, legs, egg };
+  g.scale.setScalar(2.2);
+  return g;
+}
+let SWM = null; const SW_MAX = 220;
+function swarmMesh() {
+  if (SWM) { world.add(SWM); return; }
+  const parts = [];
+  const add = (geo, x, y, z, rx = 0) => { geo.rotateX(rx); geo.translate(x, y, z); parts.push(geo); };
+  add(new THREE.SphereGeometry(1, 8, 6).scale(2.2, 1.6, 4), 0, 3, 0);
+  add(new THREE.SphereGeometry(1, 8, 6).scale(1.6, 1.3, 1.8), 0, 3.4, 4.5);
+  for (let i = 0; i < 3; i++) for (const s of [-1, 1]) { const l = new THREE.CylinderGeometry(.35, .25, 5, 5); l.rotateZ(1.1 * s); add(l, 3 * s, 1.6, 2 - i * 2.2); }
+  for (const s of [-1, 1]) add(new THREE.ConeGeometry(.5, 3, 4), 1 * s, 3, 7, Math.PI / 2);
+  const geo = mergeParts(parts);
+  SWM = new THREE.InstancedMesh(geo, mat(0x3c2a4a, { emissive: 0x5a2a8a, emissiveIntensity: .35 }), SW_MAX);
+  SWM.frustumCulled = false; SWM.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  world.add(SWM);
+}
+function syncFoes(now) {
+  if (!isMulti()) return;
+  const run = game.state === 'run';
+  for (const f of game.foes) {
+    if (f.kind === 'swarm' || !f.obj || f.dead) continue;
+    const o = f.obj, ud = o.userData, mv = run && !f.stunT && !f.brawl;
+    const wk = (f.walkV = (f.walkV || 0) + (mv ? .016 * (f.kind === 'raider' ? 9 : 2) : 0));
+    o.position.set(f.x, f.kind === 'raider' ? Math.abs(Math.sin(wk * 1.3)) * 2 : 0, -f.y);
+    let dy = yawOf(f.fx, f.fy) - (f.vyaw ?? 0); while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
+    f.vyaw = (f.vyaw ?? 0) + clamp(dy, -.12, .12); o.rotation.y = f.vyaw;
+    if (f.kind === 'raider') {
+      ud.legs.forEach((l, n) => { l.rotation.x = Math.sin(wk * 1.3 + n * Math.PI) * .6; });
+      const sw = f.swing && now - f.swing < 350 ? Math.sin((now - f.swing) / 350 * Math.PI) : 0;
+      ud.arms.forEach((a, n) => { a.rotation.x = -sw * 1.4 + Math.sin(wk + n) * .15; });
+      ud.tail.forEach((s, n) => { s.rotation.y = Math.sin(now / 300 - n * .6) * .12; });
+      ud.glow.emissiveIntensity = f.mode === 'merge' ? 1.2 + Math.sin(now / 90) * .8 : .9;
+      ud.body.rotation.x = f.mode === 'merge' ? .12 : 0;
+    } else {
+      ud.legs.forEach((l, n) => { l.rotation.y = Math.sin(wk * 2 + n * 1.7) * .25; });
+      const pulse = .6 + Math.sin(now / 300) * .4 + (f.spawnCd < 2 ? 1.2 : 0);
+      ud.egg.emissiveIntensity = pulse;
+      ud.body.position.y = 12 + Math.sin(now / 700) * .6;
+      if (f.brawl) ud.head.rotation.x = Math.sin(now / 120) * .3;
+    }
+    if (f.tagEl) { const bi = f.tagEl.querySelector('.bar i'); if (bi) bi.style.width = Math.max(0, f.hp / f.max * 100) + '%'; }
+  }
+  if (SWM) {
+    let n = 0;
+    for (const f of game.foes) {
+      if (f.kind !== 'swarm' || f.dead || n >= SW_MAX) continue;
+      const bob = Math.abs(Math.sin(now / 110 + f.jit * 3)) * 1.2;
+      _m.copy(baseMat(f.x, f.y, yawOf(f.fx, f.fy), 2.2, bob)); SWM.setMatrixAt(n++, _m);
+    }
+    for (let i = n; i < (SWM.userData.last || SW_MAX); i++) SWM.setMatrixAt(i, ZERO_M);
+    SWM.userData.last = n; SWM.count = SW_MAX; SWM.instanceMatrix.needsUpdate = true;
+  }
+}
+// 作戦マップへ描く（drawTac から）
+function drawFoes() {
+  if (!isMulti()) return;
+  const now = performance.now(), k = game.k;
+  for (const r of game.radar) {
+    const [x, y] = P(r.x, r.y), a = .5 + .5 * Math.sin(now / 160);
+    ctx.strokeStyle = `rgba(255,149,0,${.4 + .5 * a})`; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
+    ctx.beginPath(); ctx.arc(x, y, 12 + a * 8, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#ffb340'; ctx.font = '700 11px "Noto Sans JP",sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(`熱源 ${Math.max(0, Math.ceil(r.at - game.t))}秒`, clamp(x, 34, W - 34), clamp(y + (y > W / 2 ? -22 : 30), 14, W - 6));
+  }
+  ctx.fillStyle = FT.swarm.col;
+  for (const f of game.foes) if (f.kind === 'swarm' && !f.dead) { const [x, y] = P(f.x, f.y); ctx.beginPath(); ctx.arc(x, y, 2.2, 0, 7); ctx.fill(); }
+  for (const f of game.foes) {
+    if (f.kind === 'swarm' || f.dead) continue;
+    const [x, y] = P(f.x, f.y), T = FT[f.kind];
+    if (f.kind === 'raider' && f.mode === 'merge' && !k.dead) {
+      const [kx, ky] = P(k.x, k.y); ctx.strokeStyle = 'rgba(255,59,48,.8)'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(kx, ky); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#ff6b60'; ctx.font = '700 10px "Noto Sans JP",sans-serif'; ctx.textAlign = 'center'; ctx.fillText('合流中！', (x + kx) / 2, (y + ky) / 2 - 5);
+    }
+    ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(-f.fy, f.fx)); ctx.fillStyle = T.col;
+    if (f.kind === 'raider') { ctx.beginPath(); ctx.moveTo(11, 0); ctx.lineTo(-7, 7); ctx.lineTo(-3, 0); ctx.lineTo(-7, -7); ctx.closePath(); ctx.fill(); }
+    else { ctx.beginPath(); ctx.arc(0, 0, 9, 0, 7); ctx.fill(); ctx.fillStyle = '#2a1a36'; ctx.beginPath(); ctx.arc(0, 0, 4, 0, 7); ctx.fill(); }
+    ctx.restore();
+    ctx.fillStyle = '#000'; ctx.fillRect(x - 10, y + 11, 20, 3); ctx.fillStyle = T.col; ctx.fillRect(x - 10, y + 11, 20 * Math.max(0, f.hp / f.max), 3);
+    ctx.font = '700 10px "Noto Sans JP",sans-serif'; ctx.textAlign = 'center'; ctx.fillText(T.name, x, y - 12);
+  }
+  if (game.brawl && !k.dead) { const m = foeBy('mother'); if (m) { const [x, y] = P((k.x + m.x) / 2, (k.y + m.y) / 2); ctx.fillStyle = '#ffd60a'; ctx.font = '700 11px "Noto Sans JP",sans-serif'; ctx.textAlign = 'center'; ctx.fillText('縄張り争い', x, y); } }
+}
+function foeLine() {
+  if (!isMulti()) return '';
+  const r = game.foes.find(f => f.kind === 'raider'), m = game.foes.find(f => f.kind === 'mother'), s = swarmAlive().length;
+  const st = f => !f ? '<span class="dim">未出現</span>' : f.merged ? '<span class="dim">合流済</span>' : f.dead ? '<span class="dim">撃破</span>' : Math.max(1, Math.round(f.hp / f.max * 100)) + '%';
+  return `<span><b style="color:${FT.raider.col}">ヴェルザ</b> ${st(r)}</span><span><b style="color:${FT.mother.col}">ネスト</b> ${st(m)}</span><span><b style="color:${FT.swarm.col}">群れ</b> ${s}体</span><span><b style="color:var(--gold)">目標耐久</b> ${Math.max(0, game.goalHp)}%</span>${game.merged ? '<b style="color:#ff6b60">第2形態</b>' : ''}`;
 }
 
 /* ===== 3D表示の同期 ===== */
 function syncVisuals(now) {
   const k = game.k;
+  if (k.dead) { beamStrip.visible = fanMesh.visible = false; $('#warn').classList.remove('on'); }
+  else {
   k.obj.position.set(k.x, game.state === 'run' ? Math.abs(Math.sin((k.walk || 0) / 7)) * 4 : k.obj.position.y, -k.y);
   let sw = 0; if (k.swing && now - k.swing < 500) sw = Math.sin((now - k.swing) / 500 * Math.PI) * 1.1;
   // 見た目の向きは約0.5秒かけて回す（判定は即時）
@@ -1980,7 +2363,7 @@ function syncVisuals(now) {
   const sm = k.obj.userData.spikes[0].material;
   sm.emissiveIntensity = st ? 0 : ch ? 1.5 + Math.sin(now / (fin ? 45 : 90)) * 1.2 : .5;
   const rg = game.cond.id === 'rage';
-  sm.color.setHex(st ? 0x2a3a44 : fin ? 0xffe066 : rg ? 0xff6a4a : 0x66e0ff); sm.emissive.setHex(fin ? 0xccaa00 : rg ? 0xcc2a10 : 0x2299cc);
+  sm.color.setHex(st ? 0x2a3a44 : fin ? 0xffe066 : rg || k.evolved ? 0xff6a4a : 0x66e0ff); sm.emissive.setHex(fin ? 0xccaa00 : rg ? 0xcc2a10 : 0x2299cc);
   const bm = ch ? k.beam : null, col = bm ? BEAM_COL[bm.kind] : 0, op = .55 + .15 * Math.sin(now / 100);
   beamStrip.visible = !!bm && bm.kind !== 'sweep'; fanMesh.visible = !!bm && bm.kind === 'sweep';
   if (bm && bm.kind === 'sweep') {
@@ -2002,6 +2385,7 @@ function syncVisuals(now) {
     if ($('#dodgeBtn').textContent !== bt) $('#dodgeBtn').textContent = bt;
     if ($('#dodgeBtn2').textContent !== bt2) $('#dodgeBtn2').textContent = bt2;
   }
+  }
   for (const u of game.units) {
     if (u.dead) continue;
     const T = TYPES[u.type];
@@ -2011,6 +2395,9 @@ function syncVisuals(now) {
     if (T.fly) u.obj.rotation.z = -Math.sin(now / 700 + u.orbit) * .2;
   }
   // 重殻：硬直に入った瞬間「殻が割れた！」、装甲が赤く灼ける
+  syncFoes(now);
+  if (k.dead) { k.vState = ''; return; }
+  const run = game.state === 'run', st = run && k.state === 'stagger';
   const am = k.obj.userData.armorMat;
   if (am) { am.emissive.setHex(st ? 0xff4a10 : 0x000000); am.emissiveIntensity = st ? .5 + .3 * Math.sin(now / 120) : 0; }
   if (am && st && k.vState !== 'stagger' && !game.headless && !$('#banner').classList.contains('on')) popText(k, '殻が割れた！', 'crack');
@@ -2098,10 +2485,14 @@ function drawTac() {
   const gq = Math.min(1, k.backAcc / K.turnAt);
   ctx.strokeStyle = 'rgba(255,255,255,.15)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(kx, ky, 17, 0, 7); ctx.stroke();
   if (gq > 0) { ctx.strokeStyle = gq > .8 ? '#ff3b30' : '#ff9f0a'; ctx.beginPath(); ctx.arc(kx, ky, 17, -Math.PI / 2, -Math.PI / 2 + gq * Math.PI * 2); ctx.stroke(); }
+  if (k.dead) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(kx - 7, ky - 7); ctx.lineTo(kx + 7, ky + 7); ctx.moveTo(kx + 7, ky - 7); ctx.lineTo(kx - 7, ky + 7); ctx.stroke(); }
+  drawFoes();
   // 状態はマップ上端の帯にまとめて表示（部隊アイコンと重ならない）
   const st = [], run = game.state === 'run', nar = W < 380;
   if (run && game.deploy) st.push(['配置フェーズ', '#ffc533']);
   else if (run && game.t < 8) st.push(['条件：' + game.cond.name, '#c9b8ff']);
+  if (run && isMulti() && game.brawl) st.push(['縄張り争い中', '#ffd60a']);
+  if (run && isMulti() && game.foes.some(f => f.kind === 'raider' && !f.dead && f.mode === 'merge')) st.push(['合流の危機', '#ff6b60']);
   if (run && game.bombs.length) st.push([(nar ? '爆撃' : '爆撃 着弾まで') + Math.max(0, game.bombs[0].at - game.t).toFixed(1) + '秒', '#ffffff']);
   if (run && k.state === 'stagger') st.push(['硬直！ 攻め時', '#34c759']);
   if (run && k.state === 'charge' && k.beam) st.push([{ normal: nar ? '熱線' : '熱線の予兆', quick: nar ? '振り向き' : '振り向き熱線', sweep: '薙ぎ払い', final: `大熱線 ${Math.round(k.finalAcc)}/${K.finalBreak}` }[k.beam.kind] + (nar ? ' ' : ' 残り') + Math.max(0, k.chargeT).toFixed(1) + '秒', '#' + BEAM_COL[k.beam.kind].toString(16).padStart(6, '0')]);
@@ -2168,6 +2559,8 @@ function setGroupUI() {
   $('#ord').classList.toggle('sub', !!selUnit || selGroup !== 'all');
   const us = game ? selected() : [], o = us.length && us.every(u => u.order === us[0].order) ? us[0].order : null;
   document.querySelectorAll('#ord .tb').forEach(b => b.classList.toggle('on', pendingMove ? b.dataset.o === 'move' : b.dataset.o === o));
+  const pr = us.length && us.every(u => (u.prio || 'auto') === (us[0].prio || 'auto')) ? us[0].prio || 'auto' : null;
+  document.querySelectorAll('#prio .tb').forEach(b => b.classList.toggle('on', b.dataset.t === pr));
   renderUnits();
 }
 $('#grp').addEventListener('click', e => {
@@ -2196,6 +2589,7 @@ function supportCall(kind, x, y) {
   game.sup[kind]--; game.supUsed.push(kind + '@' + Math.round(game.t));
   const k = game.k;
   if (kind === 'bomb') {
+    if (isMulti() && k.dead) { const tg = bombTarget(); if (tg === k) { game.sup.bomb++; game.supUsed.pop(); hint('爆撃できる怪獣がいません'); return false; } }
     game.bombs.push({ at: game.t + K.bombDelay }); logMsg(`航空爆撃を要請！ ${K.bombDelay}秒後に着弾`);
     if (!game.headless) { hint('爆撃が向かっている…着弾で硬直。突撃を合わせよう'); for (let n = 0; n < 3; n++) shot(V(k.x - 400 + n * 30, k.y - 300, 260), V(k.x, k.y, 90), 0xffffff, 0, K.bombDelay * 1000 / Math.max(1, speed)); }
   } else if (kind === 'smoke') {
@@ -2224,6 +2618,14 @@ function supportCall(kind, x, y) {
 }
 function bombHit() {
   const k = game.k; if (game.state !== 'run') return;
+  if (isMulti()) {
+    const tg = bombTarget(); bombSplash(tg.x, tg.y);
+    if (tg !== k) {
+      foeHurt(tg, K.bombDmg * 2); tg.stunT = K.bombStag; logMsg(`爆撃命中！ ${tg.name}が${K.bombStag}秒足止め`);
+      if (!game.headless) { flash(.3); for (let n = 0; n < 5; n++) boom(V(tg.x + (rnd() - .5) * 60, tg.y + (rnd() - .5) * 60, 10 + rnd() * 40), 28, 0xffaa33); fireball(V(tg.x, tg.y, 30), 60); shake(6, 400); sfx('bomb'); }
+      return;
+    }
+  }
   k.hp -= K.bombDmg; game.dealt += K.bombDmg;
   let msg = '爆撃命中！ ザグルムが硬直';
   if (k.state === 'charge' && k.beam) {
@@ -2267,6 +2669,13 @@ function order(o, us = selected(), label = who()) {
   if (o === 'flank' && us.some(u => u.type !== 'missile')) game.flanked = true;
   setGroupUI(); hint(`${label}に「${ORDERS[o]}」を指示`); logMsg(`${label}：${ORDERS[o]}`);
 }
+$('#prio').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !game || !isMulti()) return;
+  const us = selected(); if (!us.length) return;
+  const t = b.dataset.t; us.forEach(u => { u.prio = t; u.foeT = 0; });
+  const nm = { auto: '自動で選ぶ', boss: 'ザグルム', raider: 'ヴェルザ', mother: 'ネスト', swarm: '群れ' }[t];
+  logMsg(`${who()}：標的を${nm}に`); hint(`${who()}の標的：${nm}`); setGroupUI();
+});
 $('#ord').addEventListener('click', e => { const b = e.target.closest('button'); if (b && game && b.dataset.o) order(b.dataset.o); });
 // スマホ：部隊の切り替えボタン（全部隊→戦車→ミサイル→航空）と「その他」（地点へ・退避）
 const GCYC = ['all', 'tank', 'missile', 'jet'];
@@ -2309,9 +2718,11 @@ function uiTick() {
   $('#kHp').style.width = Math.max(0, k.hp / K.hp * 100) + '%';
   const run = game.state === 'run';
   $('#kInfo').textContent = `${Math.max(0, Math.round(k.hp))} / ${K.hp}`;
-  $('#kState').textContent = !run ? '' : k.state === 'stagger' ? '硬直中（攻め時）' : game.phase === 3 ? '最後の抵抗' : game.phase === 2 ? '激昂' : '';
+  $('#kState').textContent = !run ? '' : k.dead ? '撃破' : k.brawl ? '縄張り争い' : k.state === 'stagger' ? '硬直中（攻め時）' : game.phase === 3 ? '最後の抵抗' : game.phase === 2 ? '激昂' : '';
   $('#kTurn').style.width = (run ? Math.min(100, k.backAcc / K.turnAt * 100) : 0) + '%';
   $('#kTurnTxt').textContent = run ? `${Math.round(Math.min(k.backAcc, K.turnAt))} / ${K.turnAt}` : '';
+  { const fl = foeLine(), el = $('#foeLine'); el.style.display = fl ? '' : 'none'; if (el.innerHTML !== fl) el.innerHTML = fl; }
+  if (isMulti()) $('#prio').hidden = false; else $('#prio').hidden = true;
   $('#dmg').textContent = (totalArea > 0 ? Math.round(deadArea / totalArea * 100) : 0) + '%';
   { const d = damageStats();
     $('#dmgs').innerHTML = `<dt>建物</dt><dd>倒壊 <b>${d.col}</b>棟・損傷 ${d.dmg}棟</dd><dt>推定被害額</dt><dd>約 <b>${yen(d.cost)}</b></dd><dt>民間人</dt><dd>逃げ遅れ <b>${d.ppl}</b>人・避難 ${d.evac}%</dd><dt>車両</dt><dd>大破 <b>${d.car}</b>台・バス ${d.bus}台</dd><dt>鉄道</dt><dd>脱線 <b>${d.derail}</b>両</dd><dt>防衛隊</dt><dd>損失 <b>${d.lost}</b> / ${d.units}部隊</dd>`; }
@@ -2353,9 +2764,14 @@ $('#snd').onclick = () => { SND.on = !SND.on; try { localStorage.setItem('kaiju-
 sndUI();
 
 /* ===== 終了 ===== */
+function multiLine() {
+  if (!isMulti()) return '';
+  return `\n<b>多正面作戦</b> 群れ撃破${game.swarmKilled}体・到達${game.swarmReached}体／目標耐久${Math.max(0, game.goalHp)}%／合体進化${game.merged ? 'された' : 'なし'}／縄張り争い${game.brawls}回`;
+}
 function score() {
   const dmg = Math.round(deadArea / totalArea * 100), t = Math.round(game.t);
-  const pen = { 時間: Math.max(0, t - 120) / 4, 損失: game.lost * 8, 都市被害: dmg * 1.5, 熱線の直撃: game.beamHit * 5, 大熱線を許した: game.finalFired * K.finalPenalty };
+  const mu = isMulti(), pen = { 時間: Math.max(0, t - (mu ? 260 : 120)) / 4, 損失: game.lost * (mu ? 6 : 8), 都市被害: dmg * 1.5, 熱線の直撃: game.beamHit * 5, 大熱線を許した: game.finalFired * K.finalPenalty };
+  if (mu) { pen.目標耐久 = (MULTI.goalHp - Math.max(0, game.goalHp)) * .5; pen.合体進化を許した = game.merged ? 12 : 0; }
   const bonus = Math.min(K.mikiriMax, game.mikiri * K.mikiriPts);
   const s = 100 - Object.values(pen).reduce((a, b) => a + b, 0) + bonus;
   return { dmg, t, s, pen, bonus, rank: s >= 82 ? 'S' : s >= 55 ? 'A' : s >= 35 ? 'B' : 'C' };
@@ -2365,7 +2781,8 @@ function loadBest() { try { return JSON.parse(localStorage.getItem('kaiju-best')
 // 自己ベストは駅ごとと、駅×条件ごとの両方を保存する
 function saveBest(rank, t, sc) {
   const all = loadBest(), out = [];
-  for (const [key, label] of [[stage.name, stage.name], [stage.name + '|' + game.cond.id, `${stage.name}・${game.cond.name}`]]) {
+  const mk = isMulti() ? '|多正面' : '', ml = isMulti() ? '（多正面）' : '';
+  for (const [key, label] of [[stage.name + mk, stage.name + ml], [stage.name + mk + '|' + game.cond.id, `${stage.name}${ml}・${game.cond.name}`]]) {
     const b = all[key] || {}, msgs = [];
     if (!b.rank || RANKS.indexOf(rank) > RANKS.indexOf(b.rank)) { if (b.rank) msgs.push('ランク更新！'); b.rank = rank; }
     if (!b.time || t < b.time) { if (b.time) msgs.push('最速タイム更新！'); b.time = t; }
@@ -2376,7 +2793,7 @@ function saveBest(rank, t, sc) {
   return out.join('\n');
 }
 function bestLine() {
-  const b = loadBest()[stage.name + '|' + game.cond.id];
+  const b = loadBest()[stage.name + (isMulti() ? '|多正面' : '') + '|' + game.cond.id];
   return b ? `この条件（${stage.name}・${game.cond.name}）の自己ベスト：ランク ${b.rank}・${b.score != null ? b.score + '点' : ''}` : `${stage.name}でこの条件は初挑戦`;
 }
 async function endGame(win, why) {
@@ -2385,21 +2802,22 @@ async function endGame(win, why) {
   const sc = score(); game.rank = win ? sc.rank : '-'; game.score = Math.round(sc.s);
   if (game.headless) return;
   $('#warn').classList.remove('on'); $('.side').classList.remove('charging'); pendingSmoke = false; renderSup();
-  hint(win ? 'ザグルム撃破！ 作戦成功' : '作戦失敗…');
+  const WN = isMulti() ? '怪獣群を殲滅！' : 'ザグルム撃破！';
+  hint(win ? WN + ' 作戦成功' : '作戦失敗…');
   if (win) {
-    logMsg('ザグルム撃破！'); OP.q = []; op('ザグルム、沈黙…！ 撃破を確認しました。お見事です、司令！', 2, 'good');
+    logMsg(WN); OP.q = []; op(isMulti() ? '全怪獣の沈黙を確認…！ 作戦完了です。お見事です、司令！' : 'ザグルム、沈黙…！ 撃破を確認しました。お見事です、司令！', 2, 'good');
     $('#banner').classList.remove('on');
-    const o = game.k.obj, kx = game.k.x, ky = game.k.y, g0 = game;
+    const L = isMulti() && game.lastDown && game.lastDown.obj ? game.lastDown : game.k, o = L.obj, kx = L.x, ky = L.y, g0 = game, already = isMulti() && L.dead;
     // 撃破：スロー＋閃光（文字は出さず怪獣を見せる）→ 倒れる → 着地の揺れのあと大文字 → 土煙とビル倒壊 → 余韻（タップで飛ばせる）
     if (!RM.matches) slowUntil = performance.now() + 800;
     flash(.5); boom(V(kx, ky, 90), 50, 0xffffff); shake(5, 400); sfx('win');
-    const fall = anim(2200, q => { o.rotation.z = Math.min(1, q * 1.4) * 1.3; o.position.y = -q * q * 25; });
+    const fall = already ? sleep(1400) : anim(2200, q => { o.rotation.z = Math.min(1, q * 1.4) * 1.3; o.position.y = -q * q * 25; });
     let landed; const landP = new Promise(r => { landed = r; });
     await skippable((async () => {
       await fall; if (skipNow) return;
       shake(12, 800); sfx('collapse');
       smoke(o.position, 5); dust(kx, ky);
-      showBanner('ザグルム撃破！', '作戦成功', 6000, 'top'); landed();
+      showBanner(WN, '作戦成功', 6000, 'top'); landed();
       await collapseNear(kx, ky); if (skipNow) return;
       await sleep(endsSeen ? 600 : 1000);
     })(), landP);   // 「タップで結果へ」は着地して大文字が出てから（倒れる途中は飛ばせない）
@@ -2408,7 +2826,7 @@ async function endGame(win, why) {
     const ri = RANKS.indexOf(sc.rank), next = ri < 3 ? `次のランク（${RANKS[ri + 1]}）まであと ${Math.ceil(RANK_MIN[RANKS[ri + 1]] - sc.s)} 点` : '最高ランク！';
     showResult('作戦成功', sc.rank, `<b>撃破タイム</b> ${clock(sc.t)}　<b>失った部隊</b> ${game.lost}　<b>都市被害</b> ${sc.dmg}%
 ${beamLine()}
-<b>今回の条件</b> ${esc(game.cond.name)}（${esc(game.cond.desc)}）
+<b>今回の条件</b> ${esc(game.cond.name)}（${esc(game.cond.desc)}）${multiLine()}
 <b>得点</b> ${Math.round(sc.s)}（減点：${pen}${sc.bonus ? `／加点：見切り${game.mikiri}回 +${sc.bonus}` : ''}）
 <b>支援要請</b> ${supLine()}
 <b>被害状況</b> ${(d => `建物 倒壊${d.col}棟・損傷${d.dmg}棟／推定被害額 約${yen(d.cost)}／逃げ遅れ${d.ppl}人・車両${d.car + d.bus}台・列車${d.derail}両（避難${d.evac}%）※民間の被害は得点に含みません`)(damageStats())}
@@ -2416,14 +2834,14 @@ ${next}
 <b>次の一手</b> ${esc(nextTip(true))}`, saveBest(sc.rank, sc.t, Math.round(sc.s)));
   } else {
     // 負け：目標到達なら駅が崩れる。全滅ならカメラは怪獣のまま咆哮（見た目だけ）
-    const g0 = game, reach = why === '防衛目標が破壊された';
+    const g0 = game, reach = String(why).startsWith('防衛目標');
     camEv = reach ? 'lose' : 'wipe'; sfx('lose');
     if (reach) { fireball(V(0, 0, 30), 110); shake(11, 700); sfx('bomb'); flash(.5); showBanner('作戦失敗', '防衛目標が破壊された', 6000, 'top'); }
     else { sfx('roar'); shake(4, 600); showBanner('作戦失敗', '全部隊、戦闘不能', 6000, 'top'); }
     await skippable((reach ? collapseNear(0, 0, 150) : sleep(400)).then(() => sleep(1200)), 600);
     endsSeen++; if (game !== g0) return;
     showResult('作戦失敗', '—', `${esc(why)}。
-<b>怪獣の残り体力</b> ${Math.max(0, Math.round(game.k.hp))}　<b>都市被害</b> ${sc.dmg}%
+<b>怪獣の残り体力</b> ${Math.max(0, Math.round(game.k.hp))}${multiLine()}　<b>都市被害</b> ${sc.dmg}%
 ${beamLine()}
 <b>今回の条件</b> ${esc(game.cond.name)}（${esc(game.cond.desc)}）
 <b>被害状況</b> ${(d => `建物 倒壊${d.col}棟・損傷${d.dmg}棟／推定被害額 約${yen(d.cost)}／逃げ遅れ${d.ppl}人・車両${d.car + d.bus}台・列車${d.derail}両（避難${d.evac}%）※民間の被害は得点に含みません`)(damageStats())}
@@ -2504,6 +2922,9 @@ function showResult(t, r, html, best) { $('#banner').classList.remove('on'); $('
 $('#again').onclick = () => { $('#result').hidden = true; $('#brief').hidden = true; $('#title').hidden = false; game = null; };
 
 /* ===== 起動 ===== */
+const modeUI = () => document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.m === MODE));
+modeUI();
+$('#modes').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; MODE = b.dataset.m; try { localStorage.setItem('kaiju-mode', MODE); } catch {} modeUI(); });
 $('#stages').innerHTML = STAGES.map((s, n) => `<button data-n="${n}" class="${n ? '' : 'on'}">${esc(s.name)}</button>`).join('');
 $('#stages').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -2625,6 +3046,7 @@ const pctUnit = u => Math.max(0, Math.round(u.hp / TYPES[u.type].hp * 100));
 function opWatch() {
   if (!game || game.headless || game.state !== 'run' || game.deploy) return;
   const k = game.k, hp = k.hp / K.hp, d = Math.hypot(k.x, k.y), city = deadArea / totalArea;
+  if (k.dead) return;
   for (const m of [.75, .5, .25, .1]) if (hp <= m && OP.hpMs > m) { OP.hpMs = m;
     op(m === .75 ? 'ザグルムの体力、残り75%。攻撃は効いています！' : m === .5 ? '体力半分を切りました！ 怒り出します、薙ぎ払いに警戒を' : m === .25 ? '残り25%！ 最後の抵抗が来ます。大熱線は全軍で止めてください' : 'あと少しです、司令！ 押し切って！', 1, 'good'); }
   for (const m of [400, 250, 120]) if (d <= m && OP.distMs > m) { OP.distMs = m;
@@ -2645,7 +3067,11 @@ function intelHTML() {
   return `<h3>敵情報（戦況オペレーター 早瀬より）</h3>
     <div>巨大怪獣<b>ザグルム</b>、防衛目標の<b>${dirOf(k.x, k.y)}約${Math.round(d)}m</b>に上陸。目標へ直進中、到達予測は<b>約${Math.floor(eta / 60)}分${Math.round(eta % 60)}秒</b>（建物を壊しながら進みます）。</div>
     <div>体力<b>${K.hp}</b>。背中が光ると<b>熱線</b>、背後から撃たれ続けると振り向いて反撃。体力60%で激昂し<b>薙ぎ払い</b>、25%で防衛目標へ<b>大熱線</b>を溜めます。</div>
-    <div>今回の個体は「<b>${esc(game.cond.name)}</b>」。周辺には逃げ遅れた住民と車がいて、地上部隊の進路をふさぐことがあります。<b>避難指示</b>で道を空けましょう（住民の被害は得点に含みません）。部隊は開始前に配置できます。<b>側面</b>に置くと背後を取りやすく、<b>予測進路の正面</b>は熱線に狙われやすい位置です。</div>`;
+    <div>今回の個体は「<b>${esc(game.cond.name)}</b>」。周辺には逃げ遅れた住民と車がいて、地上部隊の進路をふさぐことがあります。<b>避難指示</b>で道を空けましょう（住民の被害は得点に含みません）。部隊は開始前に配置できます。<b>側面</b>に置くと背後を取りやすく、<b>予測進路の正面</b>は熱線に狙われやすい位置です。</div>${isMulti() ? `<div style="margin-top:6px;padding:6px 8px;border:1px solid rgba(255,149,0,.5);border-radius:8px"><b style="color:#ffb340">多正面作戦</b>：レーダーは他にも熱源を捉えています。<b>約25秒後</b>から予告が入り、時間差で次の怪獣が現れます。<br>
+      <b style="color:${FT.raider.col}">ヴェルザ</b>（高速・遊撃型）…ミサイル車を優先して狩る。約${MULTI.mergeAfter}秒たつとザグルムへ向かい、<b>合流すると第2形態に進化</b>。撃てば撃った部隊へ向きを変える（陽動できる）。<br>
+      <b style="color:${FT.mother.col}">ネスト</b>（繁殖型）…外周に居座り、<b>小型の群れ</b>を産み続ける。ザグルムと近づくと<b>縄張り争い</b>で削り合う。<br>
+      <b style="color:${FT.swarm.col}">群れ（ゾア）</b>…弱いが数が多い。防衛目標に届くと<b>目標耐久</b>が減る（0で失敗）。ミサイルと爆撃の範囲攻撃でまとめて吹き飛ぶ。<br>
+      部隊は戦車4・ミサイル3・戦闘機2に増強。<b>狙う相手</b>ボタンで部隊ごとに標的を指定できます。</div>` : ''}`;
 }
 function enterDeploy() {
   game.deploy = true; setSpeedUI(0);
@@ -2702,7 +3128,7 @@ $('#dep').addEventListener('click', e => { const b = e.target.closest('[data-p]'
    window.__kaiju.sim(policy, maxSec) … 描画なしで高速に1戦シミュレートし結果を返す
    policy(api, t) は毎秒呼ばれ、api.order(o, type) / api.move(x, y, type) で指示できる */
 if (MOCK || QS.has('debug')) {
-  window.__kaiju = { RAIN, THREE_scene: scene,
+  window.__kaiju = { RAIN, setMode: m => { MODE = m; },
     K, KB, CONDS, cond: null, TYPES, get game() { return game; }, start,
     order: (o, type = 'all') => order(o, game.units.filter(u => !u.dead && (type === 'all' || u.type === type)), GLABEL[type] || type),
     move: (x, y, type = 'all') => issueMove(x, y, game.units.filter(u => !u.dead && (type === 'all' || u.type === type)), GLABEL[type] || type),
@@ -2718,7 +3144,7 @@ if (MOCK || QS.has('debug')) {
       const r = { win: !!game.win, why: game.why, time: Math.round(game.t), kaijuHp: Math.round(game.k.hp), lost: game.lost, cityDamage: Math.round(deadArea / totalArea * 100), backHits: game.backHits, rank: game.rank, events: game.events.slice(-12),
         beams: game.beams, beamHit: game.beamHit, beamDodge: game.beamDodge, beamBlock: game.beamBlock, turns: game.turns,
         bk: { ...game.bk }, finalBlocked: game.finalBlocked, finalFired: game.finalFired, phase: game.phase, cond: game.cond.id,
-        supUsed: game.supUsed.slice(), mikiri: game.mikiri, bombCancel: game.bombCancel || 0, score: game.score, slackLog: game.slackLog || [], chargePct: Math.round(game.chargeTime / Math.max(1, game.t) * 100), warnAt: game.warnAt.slice() };
+        supUsed: game.supUsed.slice(), mikiri: game.mikiri, mode: game.mode, merged: game.merged, goalHp: game.goalHp, swarmKilled: game.swarmKilled, brawls: game.brawls, foes: (game.foes || []).filter(f => f.kind !== 'swarm').map(f => f.kind + ':' + (f.dead ? 'dead' : Math.round(f.hp))), bossDead: !!game.k.dead, bombCancel: game.bombCancel || 0, score: game.score, slackLog: game.slackLog || [], chargePct: Math.round(game.chargeTime / Math.max(1, game.t) * 100), warnAt: game.warnAt.slice() };
       game.headless = false; game.state = 'end';
       return r;
     }
