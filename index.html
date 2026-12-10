@@ -457,7 +457,7 @@ function plLayer() {
       m[12] = -off * n[0]; m[13] = -off * n[1]; m[14] = -off * n[2];
       ts.modelMatrix = m;
     },
-    onTileLoad: () => { loaded++; plSt(`${plCur.label}：タイル ${loaded} 枚読み込み`); },
+    onTileLoad: () => { loaded++; if (plCur) plSt(`${plCur.label}：タイル ${loaded} 枚読み込み`); },
     onTileError: (t, msg) => console.warn('PLATEAU tile error', msg),
   });
 }
