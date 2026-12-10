@@ -888,7 +888,7 @@ function buildRain() {
   RAIN.uni = { uTime: { value: 0 }, uMin: { value: new THREE.Vector3() }, uSize: { value: new THREE.Vector3(1, 1, 1) }, uVel: { value: new THREE.Vector3(0, -1, 0) },
     uLen: { value: 10 }, uW: { value: .5 }, uEye: { value: new THREE.Vector3() }, uA: { value: .3 }, uFlash: { value: 0 } };
   const m = new THREE.ShaderMaterial({
-    uniforms: RAIN.uni, transparent: true, depthWrite: false,
+    uniforms: RAIN.uni, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: `attribute vec3 aOff; attribute float aRnd; uniform float uTime, uLen, uW; uniform vec3 uMin, uSize, uVel, uEye; varying float vT; varying float vX; varying float vFade;
       void main() {
         vec3 v = uVel * (0.85 + 0.3 * aRnd);
@@ -914,7 +914,7 @@ function buildRain() {
   sg.setAttribute('aOff', new THREE.InstancedBufferAttribute(so, 3)); sg.instanceCount = ns;
   RAIN.sUni = { uTime: { value: 0 }, uC: { value: new THREE.Vector3() }, uR: { value: 300 }, uS: { value: 2 }, uA: { value: .5 } };
   const sm = new THREE.ShaderMaterial({
-    uniforms: RAIN.sUni, transparent: true, depthWrite: false,
+    uniforms: RAIN.sUni, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: `attribute vec3 aOff; uniform float uTime, uR, uS; uniform vec3 uC; varying vec2 vUv; varying float vF;
       float h(float n) { return fract(sin(n) * 43758.5453); }
       void main() {
