@@ -55,6 +55,18 @@ button{font:inherit;color:inherit;cursor:pointer}
 .bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff3b30,#ff9500);transition:width .3s}
 .mini{padding:6px 10px;font-size:11px;text-align:right;white-space:nowrap;color:var(--sub)}
 .mini b{display:block;font-size:15px;color:var(--ink)}
+.mini .budl{display:block;margin-top:3px;font-size:11px}.mini .budl b{display:inline;font-size:13px;color:#7dffb0}@media(max-width:900px){.mini .budl{font-size:10px;margin-top:2px}.mini .budl b{display:block;font-size:13px}}.mini .budl.low b{color:#ffb340}.mini .budl.out b{color:#ff6b60}
+.sup .tb .yc{display:block;font-size:9.5px;font-weight:600;color:var(--sub);line-height:1.1}.sup .tb.cant .yc{color:#ff6b60}
+.fmode{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:8px}.fmode>span{font-size:11.5px;color:var(--sub);font-weight:700;margin-right:2px}.fmode .tb{min-height:34px;padding:0 9px;font-size:12.5px}.fmode .tb.on{background:#ffb340;border-color:#ffb340;color:#1a1200}
+.budsec h3 .dim,.budn.dim{color:var(--sub);font-weight:400}
+.budbar{height:10px;border-radius:5px;background:rgba(255,255,255,.1);display:flex;overflow:hidden;margin:5px 0}.budbar .bb{background:#5a8dee}.budbar .bo{background:#34c759}
+.budl{font-size:12px;margin:2px 0}.budl b{color:var(--ink)}.warnc{color:#ff6b60!important}
+.comp{display:grid;gap:4px;margin:6px 0}
+.crow{display:grid;grid-template-columns:24px 1fr auto;align-items:center;gap:8px;background:rgba(255,255,255,.045);border-radius:8px;padding:5px 8px}
+.crow .cic{font-size:16px;text-align:center;color:#9fd4ff}
+.crow .cnm b{display:block;font-size:13px}.crow .cnm small{display:block;font-size:11px;color:var(--sub);line-height:1.35}.crow em{font-style:normal;color:#ffb340;font-weight:700}
+.crow .cst{display:flex;align-items:center;gap:6px}.crow .cst .tb{min-height:36px;width:40px;padding:0;font-size:18px}.crow .cst .tb:disabled{opacity:.3}.crow .cst b{min-width:18px;text-align:center;font-size:16px}
+.budn{font-size:11.5px;line-height:1.55;margin-top:4px}
 .tag{position:absolute;transform:translate(-50%,-100%);pointer-events:none;width:34px}
 .tag .bar{height:4px;margin:0;background:rgba(0,0,0,.5)}.tag .bar i{background:var(--green)}
 .tag.foe{width:46px}.tag .fnm{font-size:10.5px;font-weight:800;text-align:center;white-space:nowrap;-webkit-text-stroke:2.5px rgba(0,0,0,.85);paint-order:stroke fill}.tag .bar.foe i{background:#c38bff}
@@ -220,7 +232,7 @@ button{font:inherit;color:inherit;cursor:pointer}
         <div class="bar thin"><i id="kTurn" style="width:0"></i></div>
         <div class="nm sm foeln" id="foeLine" style="display:none"></div>
       </div>
-      <div class="card mini">都市被害<b id="dmg">0%</b><span id="evr" style="display:block;font-size:11px;color:#7dffb0"></span></div>
+      <div class="card mini">都市被害<b id="dmg">0%</b><span id="evr" style="display:block;font-size:11px;color:#7dffb0"></span><span class="budl" id="budL" title="防衛予算の残り（弾薬・支援に使える額）">予算残 <b id="bud">—</b></span></div>
     </div>
     <div class="warn" id="warn"><span id="warnT">熱線の予兆！</span><button id="dodgeBtn">帯の中を退避</button></div>
     <div class="banner" id="banner"><b id="bnT"></b><span id="bnS"></span></div>
@@ -282,10 +294,10 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div class="sec supsec">
       <p class="lbl">支援要請（回数限定。使いどころは自分で決める）</p>
       <div class="sup" id="sup">
-        <button class="tb" data-s="bomb" title="">航空爆撃<b>2</b></button>
-        <button class="tb" data-s="smoke" title="">煙幕<b>2</b></button>
-        <button class="tb" data-s="loiter" title="">ドローン群<b>1</b></button>
-        <button class="tb" data-s="reinf" title="">増援<b>1</b></button>
+        <button class="tb" data-s="bomb" title="">航空爆撃<b>2</b><small class="yc"></small></button>
+        <button class="tb" data-s="smoke" title="">煙幕<b>2</b><small class="yc"></small></button>
+        <button class="tb" data-s="loiter" title="">ドローン群<b>1</b><small class="yc"></small></button>
+        <button class="tb" data-s="reinf" title="">増援<b>1</b><small class="yc"></small></button>
         <button class="tb" data-s="evac" title="地点のまわりの住民と車を、怪獣と反対側へ避難させる（同時に2か所まで）">避難指示<b>0/2</b></button>
       </div>
     </div>
@@ -308,6 +320,7 @@ button{font:inherit;color:inherit;cursor:pointer}
         <button class="tb mob" id="ordMore">その他</button>
       </div>
       <div class="prio" id="prio" hidden><span>狙う相手</span><button class="tb on" data-t="auto">自動</button><button class="tb" data-t="boss">ザグルム</button><button class="tb" data-t="raider">ヴェルザ</button><button class="tb" data-t="mother">ネスト</button><button class="tb" data-t="swarm">群れ</button></div>
+      <div class="fmode" id="fmode"><span>高い弾</span><button class="tb on" data-f="free">いつでも撃つ</button><button class="tb" data-f="save">好機だけ（節約）</button></div>
     </div>
     <div class="sec unitsec"><div class="units" id="units"></div></div>
     <div class="sec dmgsec"><p class="lbl">被害状況</p><div class="dmgs" id="dmgs"></div></div>
@@ -347,6 +360,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <h2>作戦ブリーフィング</h2>
     <p class="kick" id="bKick"></p>
     <div class="intel" id="bIntel"></div>
+    <div class="bsec budsec" id="bBud"></div>
     <div class="ccard"><div class="cn"><span class="ci" id="bIcon"></span><span id="bName"></span></div><p id="bDesc"></p></div>
     <div class="bsec"><h3>支援要請（今回の条件での効果。回数限定）</h3><div id="bSup"></div></div>
     <div class="bsec"><h3>用語</h3>
@@ -402,7 +416,7 @@ const TYPES = {
   missile: { label: 'ミサイル車', hp: 80,  speed: 10, range: 380, dmg: 55, cd: 6,   fly: false, los: false, keep: 290, atkKeep: 200 },
   jet:     { label: '戦闘機',   hp: 60,  speed: 55, range: 200, dmg: 22, cd: 1.8, fly: true,  los: false, keep: 175, atkKeep: 115, alt: 140 },
   drone:   { label: '無人攻撃機', hp: 45,  speed: 24, range: 420, dmg: 40, cd: 5.5, fly: true,  los: false, keep: 330, atkKeep: 260, alt: 95 },
-  laser:   { label: 'レーザー車', hp: 70,  speed: 9,  range: 320, dmg: 9,  cd: .6,  fly: false, los: true,  keep: 250, atkKeep: 190 },
+  laser:   { label: 'レーザー車', hp: 70,  speed: 9,  range: 320, dmg: 5,  cd: .6,  fly: false, los: true,  keep: 250, atkKeep: 190 },
 };
 const ORDERS = { auto: '自動', attack: '突撃', flank: '回り込み', move: '地点へ', cover: 'ビル陰', retreat: '退避' };
 const K = { stagAll: 1, bombStagMul: 1, dmgMul: 1, hp: 23500, speed: 2.5, rage: 1.45, tailR: 120, tailDmg: 18, tailCd: 3, biteR: 140, biteDmg: 18, biteCd: 3.5, beamCd: 30, beamCdRage: 19, cdVar: .4, gapMin: 4, gapMax: 16, charge: 3.5, beamLen: 480, beamW: 38, beamDmg: 120, stompR: 42,
@@ -1612,16 +1626,7 @@ function newGame(firstTime) {
   game = { t: 0, state: 'run', k, units: [], lost: 0, backHits: 0, dealt: 0, events: [], beams: 0, beamHit: 0, beamDodge: 0, beamBlock: 0, turns: 0, lastBack: -9, phase: 1, lastFire: -99, bk: { normal: 0, quick: 0, sweep: 0, final: 0 }, finalBlocked: 0, finalFired: 0,
     sup: { ...SUPPLY }, supUsed: [], bombs: [], loiter: [], smokes: [], mikiri: 0, chargeTime: 0, warnAt: [], gapNext: K.gapMin, resumeSpeed: 0, cond, mode: 'solo', foes: [], waves: [], radar: [] };
   if (MODE === 'multi') { multiInit(ang); game.sup.loiter = 2; }
-  const plan = [['tank', '戦車1'], ['tank', '戦車2'], ['tank', '戦車3'], ['missile', 'ミサイル1'], ['missile', 'ミサイル2'], ['jet', '戦闘機1'], ['jet', '戦闘機2'], ['drone', '無人機1'], ['drone', '無人機2'], ['laser', 'レーザー1']];
-  if (MODE === 'multi') plan.splice(3, 0, ['tank', '戦車4']), plan.splice(6, 0, ['missile', 'ミサイル3']);
-  plan.forEach(([type, name], n) => {
-    const T = TYPES[type], a = ang + (n - 3) * .6, r = (type === 'missile' || type === 'laser' ? 60 : 140) + rnd() * 50;
-    const slot = { 戦車1: -1, 戦車2: 0, 戦車3: 1, 戦車4: 2, ミサイル1: -.5, ミサイル2: .5, ミサイル3: 1.5 }[name] || 0;
-    const u = { type, name, slot, hp: T.hp, x: Math.cos(a) * r, y: Math.sin(a) * r, order: 'auto', target: null, cd: rnd() * T.cd, dead: false, orbit: rnd() * 6.28, obj: makeUnit(type), h: T.fly ? T.alt : 0 };
-    u.home = { x: u.x, y: u.y };
-    world.add(u.obj); game.units.push(u);
-    addTag(`<div class="bar"><i></i></div>`, () => u.dead ? null : { ll: xyToLngLat(u.x, u.y), up: T.fly ? 30 : 8 });
-  });
+  game.ang = ang; budgetInit(game.mode); spawnUnits(ang);
   addTag(`防衛目標：${esc(stage.name)}`, () => game.state === 'end' && game.win ? null : { ll: xyToLngLat(0, 0), up: 10 }, 'goal').label = true;
   (addTag('攻め時！ 突撃', () => game.state === 'run' && game.k.state === 'stagger' ? { ll: xyToLngLat(game.k.x, game.k.y), up: 150 } : null, 'chance')).label = true;
   k.obj.rotation.order = 'YXZ'; k.vyaw = yawOf(k.fx, k.fy);
@@ -1741,6 +1746,7 @@ function unitAI(u, dt) {
   moveToward(u, tx, ty, sp, dt);
   u.cd -= dt;
   if (u.cd <= 0 && order !== 'retreat' && d <= T.range && !(T.los && blocked(u.x, u.y, k.x, k.y, BLOCK_H))) {
+    if (!payShot(u, k)) { u.cd = .4; return; }
     u.cd = T.cd * (.9 + rnd() * .2) / (order === 'attack' ? K.atkRate : 1);
     if (k !== B) { hitFoe(u, k, T, order); return; }
     const back = behind(u, k), dmg = Math.round(T.dmg * (back ? K.backMul : 1) * (order === 'attack' && (k.state === 'stagger' || (k.state === 'charge' && k.beam && k.beam.kind === 'final')) ? K.staggerMul : 1) * (k.state === 'stagger' ? K.stagAll * (k.stagBomb ? K.bombStagMul : 1) : 1) * K.dmgMul * wpnMul(u) * (.9 + rnd() * .2));
@@ -1755,7 +1761,7 @@ function hurt(u, dmg, why = '') {
   if (u.dead) return;
   const before = u.hp; u.hp -= dmg; if (!game.headless) boom(V(u.x, u.y, u.h + 8), 12);
   if (u.hp > 0 && before >= TYPES[u.type].hp * .5 && u.hp < TYPES[u.type].hp * .5) op(`${u.name}、損傷率50%を超えました！ ${why === 'beam' ? '熱線の直撃です' : why === 'tail' ? '尻尾にやられています、距離を' : why === 'bite' ? '噛みつかれました、高度を' : '後退を推奨します'}`, 1, 'hi');
-  if (u.hp <= 0) { u.dead = true; u.why = why; u.dt = game.t; if (!u.temp) game.lost++; world.remove(u.obj); if (!game.headless) { smoke(V(u.x, u.y, u.h), 4); boom(V(u.x, u.y, u.h + 8), 26, 0xff9a3a); shake(2, 200); sfx('lost'); } logMsg(`${u.name}が撃破された`); op(`${u.name}、応答なし…撃破されました。残存${game.units.filter(x => !x.dead).length}部隊`, 2, 'hi'); renderUnits(); }
+  if (u.hp <= 0) { u.dead = true; u.why = why; u.dt = game.t; if (!u.temp) { game.lost++; unitLost(u); } world.remove(u.obj); if (!game.headless) { smoke(V(u.x, u.y, u.h), 4); boom(V(u.x, u.y, u.h + 8), 26, 0xff9a3a); shake(2, 200); sfx('lost'); } logMsg(`${u.name}が撃破された`); op(`${u.name}、応答なし…撃破されました${u.temp ? '' : `（${oku(COST[u.type].buy)}の損失）`}。残存${game.units.filter(x => !x.dead).length}部隊`, 2, 'hi'); renderUnits(); }
 }
 // 熱線を作る。kind: normal（直線・赤）/ quick（振り向き・橙）/ sweep（薙ぎ払い・紫の扇）/ final（大熱線・黄）
 function mkBeam(kind, dx, dy, len) {
@@ -1975,6 +1981,7 @@ function step(dt) {
   if (game.k.state === 'charge') game.chargeTime += dt;
   for (let n = game.bombs.length - 1; n >= 0; n--) if (game.t >= game.bombs[n].at) { game.bombs.splice(n, 1); bombHit(); }
   if (game.loiter.length) loiterTick();
+  budgetWatch();
   for (let n = game.smokes.length - 1; n >= 0; n--) if (game.t >= game.smokes[n].until) { const sm = game.smokes[n]; if (sm.obj) world.remove(sm.obj); game.smokes.splice(n, 1); }
   for (const u of game.units) if (u.temp && !u.dead && game.t >= u.until) { u.dead = true; u.why = 'gone'; world.remove(u.obj); logMsg('増援戦車が任務を終えて帰還'); if (!game.headless) renderUnits(); }
   civStep(dt);
@@ -1984,6 +1991,152 @@ function step(dt) {
   if (isMulti()) { foeStep(dt); if (game.state !== 'run') return; multiCheck(); if (game.state !== 'run') return; }
   else if (game.k.hp <= 0) return endGame(true);
   if (game.units.every(u => u.dead)) return endGame(false, '全部隊が撃破された');
+}
+
+/* ===== 防衛予算 =====
+   単位は億円（1ドル＝150円で換算）。取得額と弾1発の値段は公開資料の目安を丸めた値、出動費はゲーム用の推定。
+   予算の使い道：装備の配備（取得額）＋出動費＋弾薬＋支援要請。使い切ると「高い弾」（1発 EXPENSIVE 億円以上）は撃てない。
+   評価の総損失：消費（出動・弾薬・支援）＋失った装備の取得額＋都市被害（建物・車・列車。人的被害は含めない） */
+const COST = {
+  tank:    { buy: 15,  fire: .015,  sortie: .5, name: '戦車',       ref: '10式戦車級', src: '単価 約15億円（令和元〜5年度）', shot: '徹甲弾 1発 約150万円' },
+  missile: { buy: 12,  fire: .4,    sortie: .5, name: 'ミサイル車',  ref: '多目的誘導弾の発射車', src: '車両の価格は推定', shot: '誘導弾 1発 約4,000万円（JAGM級）' },
+  jet:     { buy: 187, fire: .005,  sortie: .3, name: '戦闘機',      ref: 'F-35A級', src: '令和8年度 8機1,493億円＝1機 約187億円', shot: '機関砲の掃射 1回 約50万円（推定）' },
+  drone:   { buy: 47,  fire: .22,   sortie: .1, name: '無人攻撃機',  ref: 'MQ-9A級', src: '1機 約3,100万ドル＝約47億円', shot: '空対地ミサイル 1発 約2,200万円（ヘルファイア級）' },
+  laser:   { buy: 30,  fire: .00002, sortie: .4, name: 'レーザー車',  ref: '車載高出力レーザー', src: '車両の価格は推定', shot: '1照射 約2,000円（英国の実験機は1発10ポンド）' },
+};
+const SUP_COST = { bomb: 1, smoke: .3, loiter: 1.5, reinf: .5 };   // 爆撃：戦闘機4機の出撃＋誘導爆弾8発／煙幕：発煙弾／ドローン群：1機 約1,500万円×10機／増援：再展開
+const EXPENSIVE = .1;                                    // これ以上の弾は「高い弾」：予算切れで撃てない・節約の対象
+const COMP_MAX = { tank: 5, missile: 4, jet: 3, drone: 4, laser: 3 };
+const COMP_ORDER = ['tank', 'missile', 'jet', 'drone', 'laser'];
+const COMP_DEF = { solo: { tank: 3, missile: 2, jet: 2, drone: 2, laser: 1 }, multi: { tank: 4, missile: 3, jet: 2, drone: 2, laser: 1 } };
+const UNIT_MAX = { solo: 10, multi: 12 };
+// 作戦費（予算から標準編成の取得額を引いた残り）は敵の体力に比例させる。1体力あたり OPS_PER_HP 億円
+const OPS_PER_HP = { solo: .0019, multi: .0036 };
+const NAME_OF = { tank: '戦車', missile: 'ミサイル', jet: '戦闘機', drone: '無人機', laser: 'レーザー' };
+const SLOT_OLD = { 戦車1: -1, 戦車2: 0, 戦車3: 1, 戦車4: 2, ミサイル1: -.5, ミサイル2: .5, ミサイル3: 1.5 };
+
+const oku = v => v >= 10000 ? (v / 10000).toFixed(2).replace(/\.?0+$/, '') + '兆円' : v >= 10 ? Math.round(v).toLocaleString() + '億円' : v >= 1 ? v.toFixed(1) + '億円' : v >= .01 ? Math.round(v * 10000).toLocaleString() + '万円' : Math.round(v * 1e8).toLocaleString() + '円';
+const compBuy = c => COMP_ORDER.reduce((s, t) => s + (c[t] || 0) * (COST[t].buy + COST[t].sortie), 0);
+const compN = c => COMP_ORDER.reduce((s, t) => s + (c[t] || 0), 0);
+function budgetFor(mode) { return Math.round((compBuy(COMP_DEF[mode]) + K.hp * OPS_PER_HP[mode]) / 5) * 5; }
+function loadComp(mode) {
+  try { const c = JSON.parse(localStorage.getItem('kaiju-comp-' + mode) || 'null'); if (c && COMP_ORDER.every(t => Number.isInteger(c[t]) && c[t] >= 0 && c[t] <= COMP_MAX[t])) return c; } catch {}
+  return { ...COMP_DEF[mode] };
+}
+function saveComp(mode, c) { try { localStorage.setItem('kaiju-comp-' + mode, JSON.stringify(c)); } catch {} }
+const spentOps = () => game.cost.sortie + Object.values(game.cost.fire).reduce((a, b) => a + b, 0) + Object.values(game.cost.sup).reduce((a, b) => a + b, 0);
+const spentAll = () => game.cost.buy + spentOps();
+const budgetLeft = () => game.budget - spentAll();
+const opsFund = () => game.budget - game.cost.buy;   // 装備を揃えた後に残る作戦費
+function cityCost() { const d = damageStats(); return d.cost + d.car * .03 + d.bus * .2 + d.derail * 1.5; }   // 乗用車 約300万円・バス 約2,000万円・電車1両 約1.5億円
+function lossTotal() { const use = spentOps(), lost = game.lostValue, city = cityCost(); return { use, lost, city, total: use + lost + city }; }
+
+function budgetInit(mode) {
+  game.budget = budgetFor(mode);
+  game.cost = { buy: 0, sortie: 0, fire: {}, sup: {} };
+  game.shots = {}; game.lostValue = 0; game.lostList = []; game.held = 0; game.blocked = 0; game.budgetMs = 0;
+  const saved = (window.__kaiju && window.__kaiju.comp) || (simBuilding ? COMP_DEF[mode] : loadComp(mode));
+  game.comp = { ...saved };
+  if (compBuy(game.comp) > game.budget || compN(game.comp) > UNIT_MAX[mode] || compN(game.comp) < 1) game.comp = { ...COMP_DEF[mode] };
+}
+// 部隊を編成どおりに作り直す（ブリーフィング中の編成変更でも呼ぶ）
+function spawnUnits(ang) {
+  for (const u of game.units) { if (u.obj) world.remove(u.obj); if (u.tag) { u.tag.el.remove(); const i = tags.indexOf(u.tag); if (i >= 0) tags.splice(i, 1); } }
+  game.units = [];
+  const plan = [];
+  for (const t of COMP_ORDER) for (let i = 0; i < (game.comp[t] || 0); i++) plan.push([t, NAME_OF[t] + (i + 1), i, game.comp[t]]);
+  game.cost.buy = 0; game.cost.sortie = 0;
+  plan.forEach(([type, name, i, cnt], n) => {
+    const T = TYPES[type], a = ang + (n - 3) * .6, r = (type === 'missile' || type === 'laser' ? 60 : 140) + rnd() * 50;
+    const slot = SLOT_OLD[name] ?? (type === 'tank' ? i - (cnt - 1) / 2 : type === 'missile' ? (i - (cnt - 1) / 2) : 0);
+    const u = { type, name, slot, hp: T.hp, x: Math.cos(a) * r, y: Math.sin(a) * r, order: 'auto', target: null, cd: rnd() * T.cd, dead: false, orbit: rnd() * 6.28, obj: makeUnit(type), h: T.fly ? T.alt : 0 };
+    u.home = { x: u.x, y: u.y };
+    world.add(u.obj); game.units.push(u);
+    u.tag = addTag(`<div class="bar"><i></i></div>`, () => u.dead ? null : { ll: xyToLngLat(u.x, u.y), up: T.fly ? 30 : 8 });
+    game.cost.buy += COST[type].buy; game.cost.sortie += COST[type].sortie;
+  });
+}
+// 好機（背後・硬直・大熱線の溜め・足止め中）か。節約中の高い弾はこのときだけ撃つ
+function goodShot(u, k) {
+  if (k === game.k) return behind(u, k) || k.state === 'stagger' || (k.state === 'charge' && k.beam && k.beam.kind === 'final');
+  if (k.kind === 'swarm') { let n = 0; for (const s of swarmAlive()) if (Math.hypot(s.x - k.x, s.y - k.y) < 48) n++; return n >= 3; }
+  return k.stunT > 0 || k.brawl || behind(u, k);
+}
+// 撃つ前に呼ぶ。撃てるなら弾代を払って true
+function payShot(u, k) {
+  const c = COST[u.type].fire;
+  if (c >= EXPENSIVE) {
+    if (budgetLeft() < c) { u.status = '予算切れ'; game.blocked++; return false; }
+    if ((u.save || budgetLeft() < opsFund() * .15) && !goodShot(u, k)) { u.status = '節約中'; game.held++; return false; }
+  }
+  game.cost.fire[u.type] = (game.cost.fire[u.type] || 0) + c; game.shots[u.type] = (game.shots[u.type] || 0) + 1;
+  return true;
+}
+function supCost(kind) { return kind === 'loiter' ? (game.cond.id === 'storm' ? LOITER.nStorm : LOITER.n) * SUP_COST.loiter / LOITER.n : SUP_COST[kind] || 0; }
+function paySup(kind, extra = 0) {
+  const c = supCost(kind) + extra;
+  if (budgetLeft() < c) { if (!game.headless) hint(`予算が足りません（${SUP_NAME[kind]}：${oku(c)}／残り ${oku(Math.max(0, budgetLeft()))}）`); return false; }
+  game.cost.sup[kind] = (game.cost.sup[kind] || 0) + c; return true;
+}
+function unitLost(u) {
+  if (u.temp) return;
+  const v = COST[u.type].buy; game.lostValue += v; game.lostList.push(`${u.name}（${oku(v)}）`);
+  logMsg(`${u.name}を失った：${oku(v)}の装備損失`);
+}
+// 予算の残りを見て、オペレーターが知らせる（step から毎回）
+function budgetWatch() {
+  const f = opsFund(), left = budgetLeft();
+  if (f <= 0) return;
+  const r = left / f;
+  if (game.budgetMs < 1 && r < .3) { game.budgetMs = 1; logMsg(`作戦費の残りが3割を切った（残り ${oku(left)}）`); op(`作戦費の残りが3割を切りました。ミサイルと無人機の撃ちすぎに注意です`, 1, 'hi'); }
+  if (game.budgetMs < 2 && r < .15) { game.budgetMs = 2; logMsg('予算が残りわずか：高い弾は好機だけ撃つ'); op('予算が残りわずかです。ミサイルと無人機は好機（背後・硬直）だけ撃たせます', 1, 'hi'); }
+  if (game.budgetMs < 3 && left < EXPENSIVE) { game.budgetMs = 3; logMsg('予算を使い切った：ミサイル・無人機・支援要請は使えない'); op('予算を使い切りました…ミサイルと無人機は撃てません。戦車砲とレーザーで戦います！', 2, 'hi'); }
+}
+
+/* ===== 編成と予算の画面（ブリーフィング内） ===== */
+function budgetHTML(edit) {
+  const mode = game.mode, c = game.comp, buy = compBuy(c), left = game.budget - buy, n = compN(c);
+  const pct = v => Math.max(0, Math.min(100, v / game.budget * 100));
+  const rows = COMP_ORDER.map(t => {
+    const C = COST[t], cnt = c[t] || 0, T = TYPES[t];
+    const canAdd = cnt < COMP_MAX[t] && n < UNIT_MAX[mode] && buy + C.buy + C.sortie <= game.budget;
+    return `<div class="crow"><span class="cic">${ICON[t]}</span><span class="cnm"><b>${C.name}</b><small>${C.ref}・取得 ${oku(C.buy)}</small><small>${C.shot}${C.fire >= EXPENSIVE ? '・<em>高い弾</em>' : ''}</small></span>`
+      + (edit ? `<span class="cst"><button class="tb" data-c="${t}" data-d="-1"${cnt ? '' : ' disabled'}>−</button><b>${cnt}</b><button class="tb" data-c="${t}" data-d="1"${canAdd ? '' : ' disabled'}>＋</button></span>` : `<span class="cst"><b>${cnt}</b></span>`) + `</div>`;
+  }).join('');
+  const sup = Object.keys(SUPPLY).map(kd => `${SUP_NAME[kd]} ${oku(supCost(kd))}`).join('・');
+  let use = '';
+  if (!edit) {
+    const fire = Object.entries(game.cost.fire).filter(([, v]) => v > 0).map(([t, v]) => `${COST[t].name} ${oku(v)}（${game.shots[t]}発）`).join('・') || 'なし';
+    use = `<div class="budl">使った額：出動 ${oku(game.cost.sortie)}／弾薬 ${fire}／支援 ${oku(Object.values(game.cost.sup).reduce((a, b) => a + b, 0))}　<b>残り ${oku(Math.max(0, budgetLeft()))}</b></div>`;
+  }
+  return `<h3>防衛予算 ${oku(game.budget)}　<span class="dim">（${edit ? '予算の中で部隊を選ぶ' : '編成は出撃前だけ変えられます'}）</span></h3>
+    <div class="budbar"><i class="bb" style="width:${pct(buy)}%"></i><i class="bo" style="width:${pct(left)}%"></i></div>
+    <div class="budl">装備の配備・出動 <b>${oku(buy)}</b>（${n}/${UNIT_MAX[mode]}部隊）　作戦費（弾薬・支援用） <b class="${left < 20 ? 'warnc' : ''}">${oku(left)}</b></div>
+    <div class="comp" id="compRows">${rows}</div>${use}
+    <div class="budn">弾を撃つたびに作戦費が減り、尽きると<b>高い弾（ミサイル・無人機）と支援要請が使えません</b>。戦車砲・機関砲・レーザーは撃ち続けられますが、超えた分は<b>予算超過</b>として減点。支援要請：${sup}。<br>評価は<b>総損失＝使った作戦費＋失った装備の取得額＋都市被害額</b>（人的被害は含めない）。高い装備ほど失ったときの損失が大きい。</div>
+    <div class="budn dim">価格の目安：戦車＝${COST.tank.src}、戦闘機＝${COST.jet.src}、無人攻撃機＝${COST.drone.src}、レーザー＝${COST.laser.shot}。ゲーム用に丸めた値です。</div>`;
+}
+function renderBudget() {
+  const el = $('#bBud'); if (!el || !game) return;
+  const edit = !game.deployed && !game.deploy;
+  el.innerHTML = budgetHTML(edit);
+}
+$('#bBud').addEventListener('click', e => {
+  const b = e.target.closest('button[data-c]'); if (!b || !game || game.deployed || game.deploy) return;
+  const t = b.dataset.c, d = +b.dataset.d, c = { ...game.comp };
+  c[t] = Math.max(0, Math.min(COMP_MAX[t], (c[t] || 0) + d));
+  if (compN(c) < 1) { hint('部隊を1つ以上選んでください'); return; }
+  if (compN(c) > UNIT_MAX[game.mode] || compBuy(c) > game.budget) return;
+  game.comp = c; saveComp(game.mode, c);
+  spawnUnits(game.ang); selGroup = 'all'; selUnit = null; renderUnits(); setGroupUI();
+  renderBudget(); uiT = 0; uiTick();
+});
+function budgetLine() {
+  const L = lossTotal(), over = Math.max(0, spentAll() - game.budget);
+  const fire = Object.entries(game.cost.fire).filter(([, v]) => v >= .01).map(([t, v]) => `${COST[t].name}${game.shots[t]}発 ${oku(v)}`).join('・') || 'なし';
+  return `\n<b>防衛予算</b> ${oku(game.budget)}のうち ${oku(spentAll())}を使用（装備の配備 ${oku(game.cost.buy)}・出動 ${oku(game.cost.sortie)}・弾薬 ${oku(Object.values(game.cost.fire).reduce((a, b) => a + b, 0))}・支援 ${oku(Object.values(game.cost.sup).reduce((a, b) => a + b, 0))}）${over > 0 ? `　<b style="color:#ff6b60">予算超過 ${oku(over)}</b>` : `　残り ${oku(game.budget - spentAll())}`}
+<b>弾薬の内訳</b> ${fire}${game.blocked ? `／予算切れで撃てなかった ${game.blocked}回` : ''}${game.held ? `／節約で見送った ${game.held}回` : ''}
+<b>総損失</b> 約 <b>${oku(L.total)}</b> ＝ 使った作戦費 ${oku(L.use)} ＋ 失った装備 ${oku(L.lost)}${game.lostList.length ? `（${game.lostList.join('・')}）` : ''} ＋ 都市被害 ${oku(L.city)}`;
 }
 
 /* ===== 近代兵器：無人攻撃機・高出力レーザー車・徘徊型ドローン（支援要請） =====
@@ -2177,7 +2330,7 @@ function unitFoe(u) {
 // 大型以外への命中（範囲攻撃は群れをまとめて吹き飛ばす）
 function hitFoe(u, f, T, order) {
   const back = behind(u, f);
-  const dmg = Math.round(T.dmg * (back ? K.backMul : 1) * (f.stunT > 0 ? 1.5 : 1) * K.dmgMul * wpnMul(u) * (u.type === 'laser' && f.kind === 'swarm' ? 5 : 1) * (.9 + rnd() * .2));
+  const dmg = Math.round(T.dmg * (back ? K.backMul : 1) * (f.stunT > 0 ? 1.5 : 1) * K.dmgMul * wpnMul(u) * (u.type === 'laser' && f.kind === 'swarm' ? 8 : 1) * (.9 + rnd() * .2));
   const sr = MULTI.splash[u.type];
   if (f.kind === 'swarm' || sr) for (const s of swarmAlive()) if (s !== f && Math.hypot(s.x - f.x, s.y - f.y) < sr) foeHurt(s, Math.round(dmg * .8), u);
   foeHurt(f, dmg, u);
@@ -2601,6 +2754,7 @@ function drawTac() {
   if (run && isMulti() && game.brawl) st.push(['縄張り争い中', '#ffd60a']);
   if (run && isMulti() && game.foes.some(f => f.kind === 'raider' && !f.dead && f.mode === 'merge')) st.push(['合流の危機', '#ff6b60']);
   if (run && game.loiter.length) st.push(['ドローン突入中', '#ffb347']);
+  if (run && budgetLeft() < EXPENSIVE) st.push(['予算切れ', '#ff6b60']); else if (run && budgetLeft() < opsFund() * .15) st.push(['予算わずか：節約射撃', '#ffb340']);
   if (run && game.bombs.length) st.push([(nar ? '爆撃' : '爆撃 着弾まで') + Math.max(0, game.bombs[0].at - game.t).toFixed(1) + '秒', '#ffffff']);
   if (run && k.state === 'stagger') st.push(['硬直！ 攻め時', '#34c759']);
   if (run && k.state === 'charge' && k.beam) st.push([{ normal: nar ? '熱線' : '熱線の予兆', quick: nar ? '振り向き' : '振り向き熱線', sweep: '薙ぎ払い', final: `大熱線 ${Math.round(k.finalAcc)}/${K.finalBreak}` }[k.beam.kind] + (nar ? ' ' : ' 残り') + Math.max(0, k.chargeT).toFixed(1) + '秒', '#' + BEAM_COL[k.beam.kind].toString(16).padStart(6, '0')]);
@@ -2661,6 +2815,12 @@ cv.addEventListener('pointerdown', ev => {
 /* ===== 指示 ===== */
 const selected = () => game.units.filter(u => !u.dead && isSel(u));
 const hint = t => { $('#hint').textContent = t; };
+$('#fmode').addEventListener('click', e => {
+  const b = e.target.closest('button[data-f]'); if (!b || !game) return;
+  const us = selected(); if (!us.length) return;
+  const sv = b.dataset.f === 'save'; us.forEach(u => { u.save = sv; });
+  logMsg(`${who()}：高い弾を${sv ? '好機だけ撃つ（節約）' : 'いつでも撃つ'}`); hint(sv ? `${who()}：ミサイル・無人機は背後や硬直のときだけ撃ちます（予算の節約）` : `${who()}：高い弾もいつでも撃ちます`); setGroupUI();
+});
 function setGroupUI() {
   document.querySelectorAll('#grp .tb').forEach(b => b.classList.toggle('on', !selUnit && b.dataset.g === selGroup));
   $('#gcyc').textContent = selUnit ? selUnit.name : GLABEL[selGroup];
@@ -2669,6 +2829,8 @@ function setGroupUI() {
   document.querySelectorAll('#ord .tb').forEach(b => b.classList.toggle('on', pendingMove ? b.dataset.o === 'move' : b.dataset.o === o));
   const pr = us.length && us.every(u => (u.prio || 'auto') === (us[0].prio || 'auto')) ? us[0].prio || 'auto' : null;
   document.querySelectorAll('#prio .tb').forEach(b => b.classList.toggle('on', b.dataset.t === pr));
+  const fm = us.length && us.every(u => !!u.save === !!us[0].save) ? (us[0].save ? 'save' : 'free') : null;
+  document.querySelectorAll('#fmode .tb').forEach(b => b.classList.toggle('on', b.dataset.f === fm));
   renderUnits();
 }
 $('#grp').addEventListener('click', e => {
@@ -2693,11 +2855,13 @@ function dodgeInBeam() {
 function supportCall(kind, x, y) {
   if (kind === 'evac') { if (!game || game.state !== 'run') return false; pendingEvac = !pendingEvac; pendingSmoke = false; pendingMove = false; renderSup(); setGroupUI(); hint(pendingEvac ? '避難指示：作戦マップか3D画面で、避難させたい地区をタップ' : '避難指示をやめました'); return false; }
   if (!game || game.state !== 'run' || !(game.sup[kind] > 0)) return false;
+  if (kind === 'smoke' && x == null && !pendingSmoke && budgetLeft() < supCost('smoke')) { if (!game.headless) hint(`予算が足りません（煙幕：${oku(supCost('smoke'))}／残り ${oku(Math.max(0, budgetLeft()))}）`); return false; }
   if (kind === 'smoke' && x == null) { pendingSmoke = !pendingSmoke; pendingMove = false; renderSup(); setGroupUI(); hint(pendingSmoke ? '煙幕：作戦マップか3D画面で、煙を張る地点をタップ' : '煙幕の要請をやめました'); return false; }
+  { const du = kind === 'reinf' ? game.units.find(u => u.dead && !u.temp) : null; if (!paySup(kind, kind === 'reinf' ? COST[du ? du.type : 'tank'].sortie : 0)) { if (!game.headless) renderSup(); return false; } }
   game.sup[kind]--; game.supUsed.push(kind + '@' + Math.round(game.t));
   const k = game.k;
   if (kind === 'bomb') {
-    if (isMulti() && k.dead) { const tg = bombTarget(); if (tg === k) { game.sup.bomb++; game.supUsed.pop(); hint('爆撃できる怪獣がいません'); return false; } }
+    if (isMulti() && k.dead) { const tg = bombTarget(); if (tg === k) { game.sup.bomb++; game.supUsed.pop(); game.cost.sup.bomb -= supCost('bomb'); hint('爆撃できる怪獣がいません'); return false; } }
     game.bombs.push({ at: game.t + K.bombDelay }); logMsg(`航空爆撃を要請！ ${K.bombDelay}秒後に着弾`);
     if (!game.headless) { hint('爆撃が向かっている…着弾で硬直。突撃を合わせよう'); for (let n = 0; n < 3; n++) shot(V(k.x - 400 + n * 30, k.y - 300, 260), V(k.x, k.y, 90), 0xffffff, 0, K.bombDelay * 1000 / Math.max(1, speed)); }
   } else if (kind === 'smoke') {
@@ -2715,7 +2879,7 @@ function supportCall(kind, x, y) {
     const T = TYPES.tank, gd = Math.hypot(k.x, k.y) || 1;
     const u = { type: 'tank', name: '増援戦車', slot: 0, temp: true, until: game.t + K.reinfDur, hp: T.hp, x: -k.x / gd * 90, y: -k.y / gd * 90, order: 'attack', atkPrev: 'auto', atkUntil: game.t + K.atkDur, target: null, cd: 0, dead: false, orbit: 0, obj: makeUnit('tank'), h: 0 };
     world.add(u.obj); game.units.push(u);
-    addTag(`<div class="bar"><i></i></div>`, () => u.dead ? null : { ll: xyToLngLat(u.x, u.y), up: 8 });
+    u.tag = addTag(`<div class="bar"><i></i></div>`, () => u.dead ? null : { ll: xyToLngLat(u.x, u.y), up: 8 });
     logMsg(`増援：臨時の増援戦車が${K.reinfDur}秒だけ参戦（突撃）`); if (!game.headless) renderUnits();
   } else {
     const u = game.units.find(u => u.dead && !u.temp), T = TYPES[u.type], gd = Math.hypot(k.x, k.y) || 1;
@@ -2759,7 +2923,9 @@ function renderSup() {
     const kd = b.dataset.s, n = game.sup[kd];
     if (kd === 'evac') { b.querySelector('b').textContent = `${(game.evac || []).length}/${EVAC_MAX}`; b.disabled = !run; b.classList.toggle('on', pendingEvac); return; }
     b.querySelector('b').textContent = n;
-    b.disabled = !run || !n;
+    const c = supCost(kd), cant = run && n > 0 && budgetLeft() < c, yc = b.querySelector('.yc'); if (yc) yc.textContent = cant ? '予算不足' : oku(c);
+    b.classList.toggle('cant', cant);
+    b.disabled = !run || !n || cant;
     b.classList.toggle('on', kd === 'smoke' && pendingSmoke);
   });
 }
@@ -2840,9 +3006,12 @@ function uiTick() {
   $('#pchip').classList.toggle('on', run && speed === 0 && $('#brief').hidden && !game.deploy);
   $('#pchip').classList.toggle('autop', !!game.autoPaused);
   $('#pchip span').textContent = game.autoPaused ? '赤いボタン「帯の中を退避」で再開します' : '一時停止中（指示は出せます）';
+  { const left = budgetLeft(), f = opsFund(), el = $('#budL');
+    $('#bud').textContent = left < 0 ? '超過 ' + oku(-left) : oku(left);
+    el.classList.toggle('out', left < EXPENSIVE); el.classList.toggle('low', left >= EXPENSIVE && f > 0 && left < f * .3); }
   renderSup();
   game.units.forEach((u, n) => {
-    const bar = tags[n]?.el.querySelector('i'); if (bar) bar.style.width = Math.max(0, u.hp / TYPES[u.type].hp * 100) + '%';
+    const bar = u.tag?.el.querySelector('i'); if (bar) bar.style.width = Math.max(0, u.hp / TYPES[u.type].hp * 100) + '%';
     const row = $('#units').children[n]; if (!row) return;
     row.querySelector('.bar i').style.width = Math.max(0, u.hp / TYPES[u.type].hp * 100) + '%';
     row.querySelector('.o').textContent = u.dead ? '撃破' : (u.status && u.status !== ORDERS[u.order] && u.status !== '交戦' ? u.status : ORDERS[u.order]);
@@ -2880,12 +3049,14 @@ function multiLine() {
 }
 function score() {
   const dmg = Math.round(deadArea / totalArea * 100), t = Math.round(game.t);
-  const mu = isMulti(), pen = { 時間: Math.max(0, t - (mu ? 260 : 120)) / 4, 損失: game.lost * (mu ? 6 : 8), 都市被害: dmg * 1.5, 熱線の直撃: game.beamHit * 5, 大熱線を許した: game.finalFired * K.finalPenalty };
+  const mu = isMulti(), L = lossTotal(), over = Math.max(0, spentAll() - game.budget);
+  const pen = { 時間: Math.max(0, t - (mu ? 260 : 120)) / 4, 総損失: L.total / LOSS_PT, 予算超過: over / Math.max(1, opsFund()) * 40, 熱線の直撃: game.beamHit * 5, 大熱線を許した: game.finalFired * K.finalPenalty };
   if (mu) { pen.目標耐久 = (MULTI.goalHp - Math.max(0, game.goalHp)) * .5; pen.合体進化を許した = game.merged ? 12 : 0; }
   const bonus = Math.min(K.mikiriMax, game.mikiri * K.mikiriPts);
   const s = 100 - Object.values(pen).reduce((a, b) => a + b, 0) + bonus;
   return { dmg, t, s, pen, bonus, rank: s >= 82 ? 'S' : s >= 55 ? 'A' : s >= 35 ? 'B' : 'C' };
 }
+const LOSS_PT = 80;   // 総損失 何億円で1点減らすか
 const RANKS = 'CBAS', RANK_MIN = { S: 82, A: 55, B: 35, C: -1e9 };
 function loadBest() { try { return JSON.parse(localStorage.getItem('kaiju-best') || '{}'); } catch { return {}; } }
 // 自己ベストは駅ごとと、駅×条件ごとの両方を保存する
@@ -2934,12 +3105,12 @@ async function endGame(win, why) {
     endsSeen++; if (game !== g0) return;
     const pen = Object.entries(sc.pen).filter(([, v]) => v > 0).map(([k, v]) => `${k} −${Math.round(v)}`).join('／') || 'なし';
     const ri = RANKS.indexOf(sc.rank), next = ri < 3 ? `次のランク（${RANKS[ri + 1]}）まであと ${Math.ceil(RANK_MIN[RANKS[ri + 1]] - sc.s)} 点` : '最高ランク！';
-    showResult('作戦成功', sc.rank, `<b>撃破タイム</b> ${clock(sc.t)}　<b>失った部隊</b> ${game.lost}　<b>都市被害</b> ${sc.dmg}%
+    showResult('作戦成功', sc.rank, `<b>撃破タイム</b> ${clock(sc.t)}　<b>失った部隊</b> ${game.lost}　<b>都市被害</b> ${sc.dmg}%${budgetLine()}
 ${beamLine()}
 <b>今回の条件</b> ${esc(game.cond.name)}（${esc(game.cond.desc)}）${multiLine()}
 <b>得点</b> ${Math.round(sc.s)}（減点：${pen}${sc.bonus ? `／加点：見切り${game.mikiri}回 +${sc.bonus}` : ''}）
 <b>支援要請</b> ${supLine()}
-<b>被害状況</b> ${(d => `建物 倒壊${d.col}棟・損傷${d.dmg}棟／推定被害額 約${yen(d.cost)}／逃げ遅れ${d.ppl}人・車両${d.car + d.bus}台・列車${d.derail}両（避難${d.evac}%）※民間の被害は得点に含みません`)(damageStats())}
+<b>被害状況</b> ${(d => `建物 倒壊${d.col}棟・損傷${d.dmg}棟／推定被害額 約${yen(d.cost)}／逃げ遅れ${d.ppl}人・車両${d.car + d.bus}台・列車${d.derail}両（避難${d.evac}%）※人的被害は得点に含みません（建物・車両・列車の被害額は総損失に入ります）`)(damageStats())}
 ${next}
 <b>次の一手</b> ${esc(nextTip(true))}`, saveBest(sc.rank, sc.t, Math.round(sc.s)));
   } else {
@@ -2951,10 +3122,10 @@ ${next}
     await skippable((reach ? collapseNear(0, 0, 150) : sleep(400)).then(() => sleep(1200)), 600);
     endsSeen++; if (game !== g0) return;
     showResult('作戦失敗', '—', `${esc(why)}。
-<b>怪獣の残り体力</b> ${Math.max(0, Math.round(game.k.hp))}${multiLine()}　<b>都市被害</b> ${sc.dmg}%
+<b>怪獣の残り体力</b> ${Math.max(0, Math.round(game.k.hp))}${multiLine()}　<b>都市被害</b> ${sc.dmg}%${budgetLine()}
 ${beamLine()}
 <b>今回の条件</b> ${esc(game.cond.name)}（${esc(game.cond.desc)}）
-<b>被害状況</b> ${(d => `建物 倒壊${d.col}棟・損傷${d.dmg}棟／推定被害額 約${yen(d.cost)}／逃げ遅れ${d.ppl}人・車両${d.car + d.bus}台・列車${d.derail}両（避難${d.evac}%）※民間の被害は得点に含みません`)(damageStats())}
+<b>被害状況</b> ${(d => `建物 倒壊${d.col}棟・損傷${d.dmg}棟／推定被害額 約${yen(d.cost)}／逃げ遅れ${d.ppl}人・車両${d.car + d.bus}台・列車${d.derail}両（避難${d.evac}%）※人的被害は得点に含みません（建物・車両・列車の被害額は総損失に入ります）`)(damageStats())}
 <b>次の一手</b> ${esc(nextTip(false))}`, '');
   }
 }
@@ -3092,8 +3263,9 @@ function openBrief(again) {
   game.briefPrev = again ? (speed || 0) : 1; setSpeedUI(0);
   $('#bKick').textContent = again ? '一時停止中。読み終えたら「再開」' : `防衛目標：${stage.name}　時間は止まっています。敵情報と条件を読んだら、部隊を配置しよう`;
   $('#bIntel').innerHTML = intelHTML();
+  renderBudget();
   $('#bIcon').textContent = c.icon; $('#bName').textContent = '今回の条件：' + c.name; $('#bDesc').innerHTML = c.plain();
-  $('#bSup').innerHTML = Object.keys(SUPPLY).map(kd => { const i = supInfo(kd); return `<div><b>${SUP_NAME[kd]}×${again ? game.sup[kd] : SUPPLY[kd]}</b>${i.chg ? '<span class="chg">条件で変化</span>' : ''} … ${esc(i.t)}</div>`; }).join('');
+  $('#bSup').innerHTML = Object.keys(SUPPLY).map(kd => { const i = supInfo(kd); return `<div><b>${SUP_NAME[kd]}×${again ? game.sup[kd] : game.sup[kd]}</b>（1回 ${oku(supCost(kd))}）${i.chg ? '<span class="chg">条件で変化</span>' : ''} … ${esc(i.t)}</div>`; }).join('');
   const newbie = !again && Object.keys(loadBest()).length === 0;
   $('#bBest').textContent = again || newbie ? '' : bestLine();
   $('#bNew').hidden = !newbie;
@@ -3181,8 +3353,8 @@ function intelHTML() {
       <b style="color:${FT.raider.col}">ヴェルザ</b>（高速・遊撃型）…ミサイル車を優先して狩る。約${MULTI.mergeAfter}秒たつとザグルムへ向かい、<b>合流すると第2形態に進化</b>。撃てば撃った部隊へ向きを変える（陽動できる）。<br>
       <b style="color:${FT.mother.col}">ネスト</b>（繁殖型）…外周に居座り、<b>小型の群れ</b>を産み続ける。ザグルムと近づくと<b>縄張り争い</b>で削り合う。<br>
       <b style="color:${FT.swarm.col}">群れ（ゾア）</b>…弱いが数が多い。防衛目標に届くと<b>目標耐久</b>が減る（0で失敗）。ミサイルと爆撃の範囲攻撃でまとめて吹き飛ぶ。<br>
-      戦車とミサイル車を1両ずつ増強。<b>狙う相手</b>ボタンで部隊ごとに標的を指定できます。</div>` : ''}
-    <div style="margin-top:6px"><b>新装備</b>：<b>無人攻撃機×2</b>（航空隊と一緒に動く。射程が長く、遠くの低空から撃つ）、<b>レーザー車×1</b>（ミサイル隊と一緒に動く。速い連射で${isMulti() ? '群れを次々に焼く' : '削り続ける'}。ビルの陰からは撃てない${game.cond.id === 'storm' ? '。<b>今回は雨で光が散り、威力が約半分</b>' : ''}）。支援要請に<b>ドローン群</b>（徘徊型ドローンが次々に突入）。</div>`;
+      多正面作戦は予算が多めで、部隊も12まで出せます。<b>狙う相手</b>ボタンで部隊ごとに標的を指定できます。</div>` : ''}
+    <div style="margin-top:6px"><b>新装備</b>：<b>無人攻撃機</b>（航空隊と一緒に動く。射程が長く、遠くの低空から撃つ）、<b>レーザー車</b>（ミサイル隊と一緒に動く。速い連射で${isMulti() ? '群れを次々に焼く' : '削り続ける'}。ビルの陰からは撃てない${game.cond.id === 'storm' ? '。<b>今回は雨で光が散り、威力が約半分</b>' : ''}）。支援要請に<b>ドローン群</b>（徘徊型ドローンが次々に突入）。</div>`;
 }
 function enterDeploy() {
   game.deploy = true; setSpeedUI(0);
@@ -3239,7 +3411,7 @@ $('#dep').addEventListener('click', e => { const b = e.target.closest('[data-p]'
    window.__kaiju.sim(policy, maxSec) … 描画なしで高速に1戦シミュレートし結果を返す
    policy(api, t) は毎秒呼ばれ、api.order(o, type) / api.move(x, y, type) で指示できる */
 if (MOCK || QS.has('debug')) {
-  window.__kaiju = { RAIN, setMode: m => { MODE = m; },
+  window.__kaiju = { RAIN, comp: null, setMode: m => { MODE = m; },
     K, KB, CONDS, cond: null, TYPES, get game() { return game; }, start,
     order: (o, type = 'all') => order(o, game.units.filter(u => !u.dead && (type === 'all' || grpOf(u) === type)), GLABEL[type] || type),
     move: (x, y, type = 'all') => issueMove(x, y, game.units.filter(u => !u.dead && (type === 'all' || grpOf(u) === type)), GLABEL[type] || type),
@@ -3255,7 +3427,7 @@ if (MOCK || QS.has('debug')) {
       const r = { win: !!game.win, why: game.why, time: Math.round(game.t), kaijuHp: Math.round(game.k.hp), lost: game.lost, cityDamage: Math.round(deadArea / totalArea * 100), backHits: game.backHits, rank: game.rank, events: game.events.slice(-12),
         beams: game.beams, beamHit: game.beamHit, beamDodge: game.beamDodge, beamBlock: game.beamBlock, turns: game.turns,
         bk: { ...game.bk }, finalBlocked: game.finalBlocked, finalFired: game.finalFired, phase: game.phase, cond: game.cond.id,
-        supUsed: game.supUsed.slice(), mikiri: game.mikiri, mode: game.mode, merged: game.merged, goalHp: game.goalHp, swarmKilled: game.swarmKilled, brawls: game.brawls, foes: (game.foes || []).filter(f => f.kind !== 'swarm').map(f => f.kind + ':' + (f.dead ? 'dead' : Math.round(f.hp))), bossDead: !!game.k.dead, bombCancel: game.bombCancel || 0, score: game.score, slackLog: game.slackLog || [], chargePct: Math.round(game.chargeTime / Math.max(1, game.t) * 100), warnAt: game.warnAt.slice() };
+        supUsed: game.supUsed.slice(), mikiri: game.mikiri, money: (L => ({ budget: game.budget, buy: game.cost.buy, ops: opsFund(), use: L.use, left: budgetLeft(), lost: L.lost, city: L.city, total: L.total, blocked: game.blocked, held: game.held, fire: { ...game.cost.fire } }))(lossTotal()), mode: game.mode, merged: game.merged, goalHp: game.goalHp, swarmKilled: game.swarmKilled, brawls: game.brawls, foes: (game.foes || []).filter(f => f.kind !== 'swarm').map(f => f.kind + ':' + (f.dead ? 'dead' : Math.round(f.hp))), bossDead: !!game.k.dead, bombCancel: game.bombCancel || 0, score: game.score, slackLog: game.slackLog || [], chargePct: Math.round(game.chargeTime / Math.max(1, game.t) * 100), warnAt: game.warnAt.slice() };
       game.headless = false; game.state = 'end';
       return r;
     }

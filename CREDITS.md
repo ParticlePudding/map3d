@@ -29,3 +29,18 @@ MIT ライセンスが及ぶのはこのリポジトリの著作物だけです�
 | 3D都市モデル（建築物） | 3D地図ビューア | 出典：[国土交通省 Project PLATEAU](https://www.mlit.go.jp/plateau/)。著作権は各地方公共団体。[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ja) ほかのオープンライセンス。データカタログAPI経由の3D Tilesを表示 |
 
 各アプリの地図右下の「ⓘ」から、表示中のデータの出典を確認できます。
+
+## 防衛予算の価格の目安（怪獣迎撃作戦）
+ゲーム内の装備と弾の値段は、次の公開情報をもとに丸めた目安です（1ドル＝150円で換算）。出動費・ミサイル車とレーザー車の車両価格・機関砲の掃射・煙幕の費用はゲーム用の推定です。
+| 項目 | ゲームでの値 | もとにした情報 |
+|---|---|---|
+| 戦車（10式戦車級） | 1両 15億円 | 単価 約15億円（令和元〜5年度）。Wikipedia「10式戦車」 |
+| 戦闘機（F-35A級） | 1機 187億円 | 令和8年度予算でF-35A 8機 1,493億円（[財務省「ファイナンス」2026年5月号](https://www.mof.go.jp/public_relations/finance/202605/202605g.html)） |
+| 無人攻撃機（MQ-9A級） | 1機 47億円 | 平均単価 約3,100万ドル（2023年）。Wikipedia「General Atomics MQ-9 Reaper」 |
+| 誘導弾（ミサイル車） | 1発 4,000万円 | JAGM 1発 約25〜29万ドル（米陸軍の予算見積の報道） |
+| 空対地ミサイル（無人攻撃機） | 1発 2,200万円 | ヘルファイアII 1発 約13〜16万ドル（[The Defense Post](https://thedefensepost.com/2021/03/22/agm-114-hellfire-missile/)） |
+| 戦車の徹甲弾 | 1発 150万円 | M829A4 1発 約1万ドル（2014年の初回発注。Wikipedia「M829」） |
+| レーザー | 1照射 約2,000円 | 英国 DragonFire は1発10ポンド未満（[英国政府の発表](https://www.gov.uk/government/news/advanced-future-military-laser-achieves-uk-first)）。防衛装備庁も「迎撃にかかるのは電気代のみ」と説明 |
+| 徘徊型ドローン（ドローン群） | 1機 1,500万円 | Switchblade 600 は1発 約10万ドルとの報道（[The War Zone](https://www.twz.com/news-features/tank-busting-switchblade-400-joins-aerovironments-family-of-kamikaze-drones)） |
+| 航空爆撃 | 1回 1億円 | 誘導爆弾キット 1個 約2.5〜8.4万ドル（[Defense News](https://www.defensenews.com/air/2024/05/28/boeing-wins-75-billion-contract-from-us-air-force-for-guided-bombs/)）＋戦闘機4機の出撃（F-35は1飛行時間 約700万円との試算） |
+
